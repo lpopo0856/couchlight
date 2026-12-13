@@ -12,11 +12,13 @@ Windows companion for Sunshine and Moonlight. Move Steam Big Picture and games t
 sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-display virtual-display-driver headless-gaming couch-gaming windows-11 powershell csharp audio-routing multi-monitor raspberry-pi remote-play htpc
 ```
 
-**Release title** — Couchlight v0.2.1-preview
+## Releasing
 
-**Release notes**
+Releases are built by GitHub Actions (`.github/workflows/release.yml`), never by hand:
 
-This preview adds a control panel and setup wizard, so no command line is needed. It applies an extended-display profile to Sunshine (with backup and undo), places Steam Big Picture and games on a virtual monitor, and supports opt-in Windows audio routing and launch focus. Double-click `Couchlight.cmd` to start. No drivers are distributed. Hardware feedback is welcome.
+1. Set `$BridgeVersion` in `src/Common.ps1` and add a `## <version>` section to `CHANGELOG.md`. Commit and push to `main`.
+2. Tag and push: `git tag v0.2.1-preview` then `git push origin v0.2.1-preview`.
+3. The workflow runs the tests, checks the tag matches the version, builds `Couchlight-v<version>.zip` from the tagged commit with `git archive`, writes `SHA256SUMS.txt`, and creates the release with the changelog section as notes. Tags containing `-` (for example `-preview`) are marked Pre-release.
 
 ## 發佈前檢查
 
@@ -25,7 +27,7 @@ This preview adds a control panel and setup wizard, so no command line is needed
 3. 發佈前檢查 git status 和 git diff --cached。確認沒有私人資料，使用公開或 GitHub noreply 信箱提交。
 4. 在 About 填入上方描述與 Topics。這些值不會因上傳 README 而自動套用。
 5. 啟用 Issues、Actions、Private vulnerability reporting。建議主分支要求 Windows checks 通過。依專案需求決定是否要求審核。
-6. 確認 GitHub Actions 通過後才建立預覽版 Release，勾選 Pre-release。請勿將實機未驗證的組合標成正式支援。
+6. Release 由推送 tag 觸發 GitHub Actions 自動建立（見上方 Releasing），不要手動打包上傳。請勿將實機未驗證的組合標成正式支援。
 
 ## 建議關鍵字
 

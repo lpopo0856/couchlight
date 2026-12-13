@@ -1,0 +1,57 @@
+name: Release
+# Push a tag such as v0.2.1-preview. The tag must match $BridgeVersion in src/Common.ps1
+# and have a "## <version>" section in CHANGELOG.md. Tags with a "-" become pre-releases.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run offline tests
+        shell: pwsh
+        run: ./tests/Test.ps1
+
+      - name: Check version and collect release notes
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.TrimStart('v')
+          $code = (Select-String -Path src/Common.ps1 -Pattern "BridgeVersion = '([^']+)'").Matches[0].Groups[1].Value
+          if ($code -ne $version) { throw "Tag $tag does not match BridgeVersion $code in src/Common.ps1" }
+          $number = ($version -split '-')[0]
+          $notes = @(); $inside = $false
+          foreach ($line in Get-Content CHANGELOG.md -Encoding utf8) {
+              if ($line -match '^## ') { if ($inside) { break }; $inside = $line -match "^## $([regex]::Escape($number))\b"; continue }
+              if ($inside) { $notes += $line }
+          }
+          if (!($notes -join '').Trim()) { throw "CHANGELOG.md has no '## $number' section" }
+          $notes += '', 'Download the ZIP below, extract it to a folder you keep, and double-click `Couchlight.cmd`. Verify the download with `SHA256SUMS.txt`.'
+          Set-Content release-notes.md ($notes -join "`n").Trim() -Encoding utf8
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build ZIP and checksum
+        shell: pwsh
+        run: |
+          $zip = "Couchlight-v$env:VERSION.zip"
+          git archive --format=zip --prefix=Couchlight/ -o $zip HEAD
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content SHA256SUMS.txt "$hash  $zip" -Encoding ascii
+          Get-Content SHA256SUMS.txt
+          "ZIP=$zip" >> $env:GITHUB_ENV
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $flags = @()
+          if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME $env:ZIP SHA256SUMS.txt --title "Couchlight $env:GITHUB_REF_NAME" --notes-file release-notes.md @flags
