@@ -20,8 +20,6 @@ function Set-Health([string]$Message) {
 # Notification-area icon while the watcher runs: double-click opens the panel, right-click for common actions.
 # The loop below pumps window messages while it waits, so the menu stays responsive.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$script:zhTray = (Get-UICulture).Name -like 'zh*'
-function TT([string]$Zh, [string]$En) { if ($script:zhTray) { $Zh } else { $En } }
 function Start-CouchlightProcess([string[]]$Arguments) {
     Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList (@(
         '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`"$($script:Entry)`"") + $Arguments + @('-ProfileDir',"`"$homeDir`""))
@@ -29,12 +27,22 @@ function Start-CouchlightProcess([string[]]$Arguments) {
 function New-TrayIcon {
     try {
         $menu = [Windows.Forms.ContextMenuStrip]::new()
-        $open = $menu.Items.Add((TT '開啟控制台' 'Open control panel')); $open.Font = [Drawing.Font]::new($open.Font, [Drawing.FontStyle]::Bold)
+        $open = $menu.Items.Add((T 'open_control_panel')); $open.Font = [Drawing.Font]::new($open.Font, [Drawing.FontStyle]::Bold)
         $open.Add_Click({ Start-CouchlightProcess @('ui') })
-        $menu.Items.Add((TT '配對裝置…' 'Pair a device…')).Add_Click({ Start-CouchlightProcess @('pair') })
-        $menu.Items.Add((TT '開啟 Sunshine 管理頁' 'Open Sunshine admin page')).Add_Click({ Start-CouchlightProcess @('admin') })
+        $menu.Items.Add((T 'pair_a_device_2')).Add_Click({ Start-CouchlightProcess @('pair') })
+        $menu.Items.Add((T 'open_sunshine_admin_page')).Add_Click({ Start-CouchlightProcess @('admin') })
+        # Language: globe picture plus the word in all five languages, so anyone can find it.
+        $lang = [Windows.Forms.ToolStripMenuItem]@{ Text = (Get-LanguageTooltip); Image = (New-GlobeImage 16) }
+        $choice = Get-LanguageChoice
+        $names = [ordered]@{ 'auto' = (T 'language_auto') }; foreach ($k in $Languages.Keys) { $names[$k] = $Languages[$k] }
+        foreach ($k in $names.Keys) {
+            $sub = [Windows.Forms.ToolStripMenuItem]@{ Text = $names[$k]; Tag = $k; Checked = ($k -eq $choice) }
+            $sub.Add_Click({ param($s) Set-LanguageChoice $s.Tag; $script:RebuildTray=$true })
+            [void]$lang.DropDownItems.Add($sub)
+        }
+        [void]$menu.Items.Add($lang)
         [void]$menu.Items.Add('-')
-        $menu.Items.Add((TT '停止 Couchlight' 'Stop Couchlight')).Add_Click({ New-Item -ItemType File -Path $stopFile -Force | Out-Null })
+        $menu.Items.Add((T 'stop_couchlight_2')).Add_Click({ New-Item -ItemType File -Path $stopFile -Force | Out-Null })
         $icon = [Windows.Forms.NotifyIcon]@{ Text = 'Couchlight'; ContextMenuStrip = $menu; Visible = $true }
         $icon.Icon = if (Test-Path $IconFile) { [Drawing.Icon]::new($IconFile) } else { [Drawing.SystemIcons]::Application }
         $icon.Add_MouseDoubleClick({ Start-CouchlightProcess @('ui') })
@@ -189,7 +197,14 @@ function Start-Bridge {
                 }
             }
         }
-        Set-TrayText $(if ($active) {TT '串流中' 'Streaming'} else {TT '待命' 'Ready'})
+        # Another window changed the language: rebuild the tray menu in it.
+        if ($script:RebuildTray -or (Test-LanguageChanged)) {
+            $script:RebuildTray=$false
+            Initialize-Language
+            if ($script:Tray) {$script:Tray.Visible=$false; $script:Tray.Dispose()}
+            $script:Tray=New-TrayIcon
+        }
+        Set-TrayText $(if ($active) {T 'streaming'} else {T 'ready'})
         if ($errorText) {$errorText=''; Set-Health ''}
        } catch {
            if ($errorText -ne $_.Exception.Message) {$errorText=$_.Exception.Message; Write-Status $errorText; Set-Health $errorText}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — preview
+
+- **Five languages:** English, 繁體中文 (Traditional Chinese), 简体中文 (Simplified Chinese), 日本語 (Japanese) and 한국어 (Korean) for the control panel, dialogs, PIN window, tray menu, admin window and error messages. Couchlight follows the Windows display language (Traditional Chinese for Taiwan, Hong Kong and Macao; Simplified Chinese for other Chinese locales; English for anything else).
+- **Globe button** at the top right of the control panel, and a globe item in the tray menu, to choose a language or go back to *Automatic*. The tooltip says "Language" in all five languages. The choice is saved per user (`language.txt` in the profile folder) and every open Couchlight window switches.
+- Strings live in `lang/<code>.json`; English fills in anything missing. Tests check that every language has the same keys and placeholders.
+- README in all five languages; *Help* opens the one for the current language.
+- Windows message-box buttons (OK, Cancel, Yes, No) still follow the Windows display language.
+
 ## 0.5.0 — preview
 
 - **Notification-area icon.** While Couchlight runs, its icon sits next to the clock like Sunshine's. Double-click opens the control panel; right-click for *Pair a device…*, *Open Sunshine admin page* and *Stop Couchlight*.

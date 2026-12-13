@@ -1,0 +1,67 @@
+# Couchlight
+
+[English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [설정 상세(영어)](docs/SETUP.md) · [테스트 목록(영어)](docs/TESTING.md) · [MIT 라이선스](LICENSE)
+
+**PC는 평소처럼 쓰면서 Steam 게임은 TV에서.** 이 Windows 도구는 Sunshine, Moonlight, 가상 디스플레이와 함께 Steam Big Picture와 게임을 TV로 보내고, 바탕 화면은 원래 모니터에 그대로 둡니다. 스트리밍 중에는 Sunshine이 PC 소리를 TV로 보냅니다.
+
+현재 **v0.6.0 미리 보기**입니다. Windows 11 x64, Steam, Sunshine, PowerShell 7.4 이상(무료, 없으면 설치를 안내합니다)이 필요합니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
+
+## 시작하기
+
+1. [Sunshine](https://github.com/SunshineStream/Sunshine)을 설치하고 [Moonlight](https://moonlight-stream.org/)로 일반 스트리밍이 되는지 확인합니다.
+2. EDID를 지원하는 가상 모니터를 **하나만** 설치합니다(예: 서명된 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)). 그런 다음 Sunshine을 다시 시작합니다.
+3. 이 프로젝트를 내려받아 계속 보관할 폴더(예: `문서\Couchlight`)에 압축을 풉니다.
+4. **`Couchlight.cmd`**를 두 번 클릭합니다. PowerShell 7이 없으면 winget으로 설치할지 묻습니다.
+5. **설정…**을 누르고 자동으로 선택된 가상 디스플레이와 해상도를 확인한 뒤 **저장**을 누릅니다. Sunshine에 설정을 적용할지(원래 설정을 먼저 백업, 관리자 권한 필요), 로그인 시 자동으로 시작할지 묻습니다.
+6. **바탕 화면 바로 가기**를 누르면 다음부터 바탕 화면에서 제어판을 열 수 있습니다.
+
+Moonlight로 연결하고 Steam Big Picture를 엽니다. 제어판에는 현재 상태와 문제가 알기 쉽게 표시되며, 문제가 생기면 **복구** 버튼을 쓸 수 있습니다.
+
+## 제어판
+
+| 영역 | 표시 | 버튼 |
+|---|---|---|
+| Couchlight | 감시, Windows 시작 시 실행, 스트리밍, 가상 디스플레이, 문제 | 시작 / 중지, 자동 실행, 설정…, 복구 |
+| Sunshine | Sunshine, Windows 시작 시 실행, 설정 적용 여부, TV 오디오, 관리 계정, 페어링된 기기 | 시작 / 중지, 자동 실행, 기기 페어링…, 계정…, 관리 페이지 열기 |
+
+Couchlight가 실행 중이면 시계 옆 알림 영역에 아이콘이 표시됩니다. 두 번 클릭하면 제어판이 열리고, 오른쪽 클릭으로 페어링, Sunshine 관리 페이지, 언어 변경, 중지를 할 수 있습니다.
+
+**페어링:** Moonlight에서 이 PC를 선택하면 Couchlight의 PIN 창이 자동으로 열립니다. Moonlight에 표시된 PIN을 입력하고 [페어링]을 누르면 끝이며, Sunshine 웹 페이지를 열 필요가 없습니다. Sunshine 관리 비밀번호는 Couchlight가 관리합니다(사용자 이름 `couchlight`, 무작위 생성, 내 Windows 계정으로만 해독 가능하게 저장). [계정…]에서 보기와 복사가 가능하므로 언제든 직접 로그인할 수 있습니다.
+
+**언어:** English, 繁體中文, 简体中文, 日本語, 한국어. 기본적으로 Windows 표시 언어를 따르며, 제어판 오른쪽 위의 지구본 버튼(또는 알림 영역 아이콘 메뉴의 지구본 항목)으로 바꿀 수 있습니다.
+
+## 하는 일
+
+- Sunshine의 디스플레이 목록을 읽어 가상 디스플레이와 그에 맞는 Sunshine 설정을 제안합니다.
+- Sunshine의 확장 디스플레이 모드를 사용하므로 실제 모니터는 켜진 채로 쓸 수 있습니다.
+- 모든 Steam 라이브러리를 찾아 Big Picture와 게임 창을 가상 디스플레이로 옮깁니다. Wallpaper Engine, SteamVR 등은 기본으로 제외되며 직접 추가할 수도 있습니다.
+- 게임 실행 시 앞으로 가져와 컨트롤러가 동작하게 할 수 있습니다(선택).
+- Sunshine의 `audio_sink`를 선택한 가상 스피커로 설정해, 스트리밍 중에는 PC의 모든 소리를 TV로 보내고 끝나면 되돌립니다.
+- 스트리밍 도중 Sunshine이 멈추면 15초 뒤 저장해 둔 모니터 배치로 되돌립니다.
+- 설정, 복구 데이터, Sunshine 원래 설정은 `%LOCALAPPDATA%\Couchlight`에 보관합니다.
+
+드라이버를 설치하거나 Sunshine을 대체하거나 별도의 Windows 세션을 만들지 않습니다. Sunshine과는 이 PC 안에서만 통신합니다(`https://localhost:47990`). 내려받는 것은 내장 관리 페이지에 쓰는 Microsoft WebView2 SDK뿐이며, 동의한 경우에만 nuget.org에서 한 번 내려받습니다.
+
+## 명령줄
+
+화면에서 할 수 있는 일은 PowerShell 7에서도 할 수 있습니다:
+
+```powershell
+pwsh -NoProfile -File .\Couchlight.ps1 inspect      # 디스플레이, 오디오 기기, Steam 목록
+pwsh -NoProfile -File .\Couchlight.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus
+pwsh -NoProfile -File .\Couchlight.ps1 apply        # Sunshine에 적용(먼저 백업)
+pwsh -NoProfile -File .\Couchlight.ps1 start        # 감시를 백그라운드에서 시작
+pwsh -NoProfile -File .\Couchlight.ps1 install      # 로그인 시 자동 시작
+pwsh -NoProfile -File .\Couchlight.ps1 status
+```
+
+ZIP을 내려받아 스크립트를 직접 실행하면 Windows가 "디지털 서명되지 않음"으로 거부할 수 있습니다. 프로젝트 폴더에서 `Get-ChildItem -Recurse | Unblock-File`을 한 번 실행하거나, 이 문제를 처리하는 `.cmd` 실행 파일을 사용하세요. 모든 명령은 [설정 상세](docs/SETUP.md)에 있습니다.
+
+## 제한 사항
+
+- 같은 Sunshine 호스트의 모든 Moonlight 클라이언트가 이 설정을 공유합니다. Sunshine 로그로는 클라이언트를 구분할 수 없습니다.
+- TV와 PC는 Windows 전경 포커스를 공유합니다. 바탕 화면 창을 클릭하면 게임이 일시 정지될 수 있습니다. 테두리 없는 창 모드를 권장하며, 일부 전용 전체 화면 게임은 배치를 따르지 않습니다.
+- 스트리밍 중에는 PC의 모든 소리가 TV로 가고, 연결을 끊기 전까지 PC 스피커는 소리가 나지 않습니다. 앱별 오디오 분배는 0.3.0에서 제거했습니다.
+- Raspberry Pi 5 + Windows 11 환경에서 개발했습니다. 다른 하드웨어는 [테스트 보고](docs/TESTING.md)가 필요합니다.
+
+이 프로젝트는 [MIT 라이선스](LICENSE)를 따릅니다. 드라이버, Steam, Sunshine, Moonlight는 각자의 라이선스를 따릅니다.

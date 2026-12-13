@@ -1,10 +1,10 @@
 # Couchlight
 
-[繁體中文](README.zh-TW.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [MIT](LICENSE)
+[繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [MIT](LICENSE)
 
 **Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and Sunshine sends the PC's audio to the TV while you stream.
 
-**v0.5.0 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
+**v0.6.0 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
 
 ```text
 Windows gaming PC
@@ -29,15 +29,16 @@ Connect from Moonlight and open Steam Big Picture. The control panel shows what 
 
 ## The control panel
 
-| Shows | Buttons |
-|---|---|
-| Watcher, Sunshine and whether its settings are applied | Start / stop the watcher |
-| Streaming state and virtual display | Setup… and Apply to Sunshine |
-| Which virtual speaker carries audio to the TV | Start at sign-in on / off |
-| Problems the watcher ran into | Recover (stop, restore the display layout) |
-| Recent events | Desktop shortcut, log, help |
+| Section | Shows | Buttons |
+|---|---|---|
+| Couchlight | Watcher, start with Windows, streaming, virtual display, problems | Start / Stop, start with Windows, Setup…, Recover |
+| Sunshine | Sunshine, start with Windows, settings applied, TV audio, admin account, paired devices | Start / Stop, start with Windows, Pair a device…, Password…, Open admin page |
 
-The UI follows the Windows display language (Traditional Chinese or English).
+While Couchlight runs, its icon sits in the notification area next to the clock. Double-click it for the control panel; right-click for pairing, the Sunshine admin page, language and stop.
+
+**Pairing:** pick this PC in Moonlight. Couchlight's PIN window opens by itself; type the PIN Moonlight shows and click **Pair**. You never need Sunshine's web page. Couchlight manages Sunshine's admin password (user `couchlight`, random, stored encrypted for your Windows account); **Password…** shows and copies it so you can always sign in yourself.
+
+**Language:** English, 繁體中文, 简体中文, 日本語 and 한국어. Couchlight follows the Windows display language; click the globe button at the top right of the control panel (or the globe item in the tray menu) to choose another one.
 
 ## What it does
 
@@ -49,7 +50,7 @@ The UI follows the Windows display language (Traditional Chinese or English).
 - If Sunshine stops in the middle of a stream, restores your saved monitor layout after 15 seconds.
 - Keeps its settings, recovery data and the original Sunshine settings under `%LOCALAPPDATA%\Couchlight`.
 
-It does not install drivers, replace Sunshine, create another Windows session or send anything over the network.
+It does not install drivers, replace Sunshine or create another Windows session. It talks to Sunshine only on this PC (`https://localhost:47990`). The only download is Microsoft's WebView2 SDK from nuget.org, once and only after you agree, for the built-in admin window.
 
 ## Command line
 

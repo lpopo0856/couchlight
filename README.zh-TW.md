@@ -1,10 +1,10 @@
 # Couchlight
 
-[English](README.md) · [設定細節](docs/SETUP.md) · [測試清單](docs/TESTING.md) · [MIT 授權](LICENSE)
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [設定細節](docs/SETUP.md) · [測試清單](docs/TESTING.md) · [MIT 授權](LICENSE)
 
 **電腦照常用，遊戲在電視上玩。** 這個 Windows 小工具配合 Sunshine、Moonlight 和虛擬螢幕，把 Steam 大螢幕模式和遊戲送到電視，桌面留在原本的螢幕上；串流時由 Sunshine 把電腦的聲音送到電視。
 
-目前為 **v0.5.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免費，缺少時會協助安裝）。樹莓派只是其中一種 Moonlight 客戶端。
+目前為 **v0.6.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免費，缺少時會協助安裝）。樹莓派只是其中一種 Moonlight 客戶端。
 
 ## 開始使用
 
@@ -19,15 +19,16 @@
 
 ## 控制台
 
-| 顯示 | 按鈕 |
-|---|---|
-| 監控程式、Sunshine、Sunshine 設定是否已套用 | 啟動 / 停止監控 |
-| 串流狀態、虛擬螢幕 | 設定…、套用到 Sunshine |
-| 把聲音送到電視的虛擬喇叭 | 開機自動啟動 開 / 關 |
-| 監控遇到的問題 | 救援還原（停止、還原螢幕排列） |
-| 最近紀錄 | 建立桌面捷徑、紀錄檔、說明 |
+| 區塊 | 顯示 | 按鈕 |
+|---|---|---|
+| Couchlight | 監控、開機自動啟動、串流、虛擬螢幕、問題 | 啟動 / 停止、開機自動啟動、設定…、救援還原 |
+| Sunshine | Sunshine、開機自動啟動、設定是否已套用、電視音訊、管理帳號、已配對裝置 | 啟動 / 停止、開機自動啟動、配對裝置…、帳號密碼…、開啟管理頁 |
 
-介面語言跟隨 Windows 顯示語言（繁體中文或英文）。
+Couchlight 執行時，右下角時鐘旁的通知區會有它的圖示。雙擊開啟控制台；按右鍵可以配對、開啟 Sunshine 管理頁、切換語言或停止。
+
+**配對：** 在 Moonlight 選這台電腦，Couchlight 會自動跳出 PIN 視窗，輸入 Moonlight 顯示的 PIN 按「配對」即可，不需要進入 Sunshine 網頁。Sunshine 的管理密碼由 Couchlight 管理（帳號 `couchlight`，隨機產生，只有你的 Windows 帳號能解密）；「帳號密碼…」可以顯示和複製，隨時都能自己登入。
+
+**語言：** English、繁體中文、简体中文、日本語、한국어。預設跟隨 Windows 顯示語言；按控制台右上角的地球按鈕（或工作列圖示選單裡的地球項目）可以改成其他語言。
 
 ## 功能
 
@@ -39,7 +40,7 @@
 - 串流中 Sunshine 意外停止時，15 秒後還原本機螢幕排列。
 - 設定、還原資料和 Sunshine 原設定的備份都放在 `%LOCALAPPDATA%\Couchlight`。
 
-不安裝驅動、不取代 Sunshine、不建立第二個 Windows 工作階段，也不會連線到網路。
+不安裝驅動、不取代 Sunshine、不建立第二個 Windows 工作階段。只在本機和 Sunshine 溝通（`https://localhost:47990`）。唯一的下載是內建管理頁需要的 Microsoft WebView2 SDK，經你同意後從 nuget.org 下載一次。
 
 ## 命令列
 

@@ -1,10 +1,11 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.5.0-preview'
+$script:BridgeVersion = '0.6.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
 $script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'Couchlight.lnk'
 $script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
+. "$PSScriptRoot\I18n.ps1"
 $script:SunshineUser = 'couchlight'
 $script:SunshineUrl = 'https://localhost:47990'
 # Microsoft's WebView2 SDK, downloaded from nuget.org on first use of the built-in admin window (not bundled).
@@ -130,14 +131,14 @@ function Read-SunshineCredential {
 # Calls Sunshine's local admin API with the saved password, trusting only the pinned Sunshine certificate.
 function Invoke-SunshineApi([string]$Method, [string]$Path, $Body, $Credential, [int]$TimeoutSeconds = 10) {
     if (!$Credential) { $Credential = Read-SunshineCredential }
-    if (!$Credential) { throw 'No Sunshine password saved. Reset it in the Sunshine section first.' }
-    if (!(Test-Path -LiteralPath $script:pinFile)) { throw 'Sunshine''s certificate is not trusted yet. Reset the password in the Sunshine section.' }
+    if (!$Credential) { throw (T 'err_no_password') }
+    if (!(Test-Path -LiteralPath $script:pinFile)) { throw (T 'err_cert_not_trusted') }
     if (!('SunshineApi' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'SunshineApi.cs') }
     $json = if ($null -ne $Body) { ConvertTo-Json -InputObject $Body -Compress } else { $null }
     try { $r = [SunshineApi]::Send($Method, $script:SunshineUrl, $Path, $Credential.user, $Credential.password, $script:pinFile, $json, $TimeoutSeconds) }
-    catch { throw "Could not reach Sunshine: $($_.Exception.InnerException.Message)" }
-    if ($r.Status -eq 401) { throw 'Sunshine rejected the saved username or password.' }
-    if ($r.Status -ge 400) { throw "Sunshine $Path failed ($($r.Status)): $($r.Body)" }
+    catch { throw (T 'err_unreachable' $_.Exception.InnerException.Message) }
+    if ($r.Status -eq 401) { throw (T 'err_rejected') }
+    if ($r.Status -ge 400) { throw (T 'err_api_failed' $Path $r.Status $r.Body) }
     if ($r.Body) { $r.Body | ConvertFrom-Json } else { $null }
 }
 function Test-WebViewSdk {
@@ -152,7 +153,7 @@ function Install-WebViewSdk {
         $pkg = Join-Path $work 'sdk.nupkg'
         Invoke-WebRequest -Uri $script:WebViewSdk.Url -OutFile $pkg -UseBasicParsing
         $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($pkg)))
-        if ($hash -ne $script:WebViewSdk.Sha512) { throw 'The downloaded WebView2 SDK does not match the expected hash. Nothing was installed.' }
+        if ($hash -ne $script:WebViewSdk.Sha512) { throw (T 'err_sdk_hash') }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($pkg)
         $stage = Join-Path $work 'out'; [void][IO.Directory]::CreateDirectory($stage)
@@ -164,7 +165,7 @@ function Install-WebViewSdk {
         } finally { $zip.Dispose() }
         foreach ($dll in Get-ChildItem $stage -Filter *.dll) {
             $sig = Get-AuthenticodeSignature -LiteralPath $dll.FullName
-            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') { throw "$($dll.Name) is not signed by Microsoft. Nothing was installed." }
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') { throw (T 'err_sdk_signature' $dll.Name) }
         }
         if (Test-Path -LiteralPath $script:sdkDir) { Remove-Item -LiteralPath $script:sdkDir -Recurse -Force }
         [void][IO.Directory]::CreateDirectory((Split-Path $script:sdkDir -Parent))
@@ -175,8 +176,8 @@ function Install-WebViewSdk {
 # Compiles the admin window against the downloaded SDK (once per process) and returns a new window.
 function New-SunshineAdminWindow([string]$Title) {
     $cred = Read-SunshineCredential
-    if (!$cred) { throw 'No Sunshine password saved.' }
-    if (!(Test-Path -LiteralPath $script:pinFile)) { throw 'Sunshine''s certificate is not trusted yet.' }
+    if (!$cred) { throw (T 'err_no_password') }
+    if (!(Test-Path -LiteralPath $script:pinFile)) { throw (T 'err_cert_not_trusted') }
     if (!('SunshineAdminWindow' -as [type])) {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
         $refs = @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll') | ForEach-Object { Join-Path $script:sdkDir $_ }

@@ -132,7 +132,7 @@ function New-SunshinePassword([int]$Length = 32) {
 # Sunshine accepts a pending pairing only with its 32-hex id, a 4-digit PIN and a 1-128 byte name.
 function Test-PairingInput([string]$PairingId, [string]$Pin, [string]$Name) {
     if ($PairingId -notmatch '^[0-9a-fA-F]{32}$') { throw 'Invalid pairing request id' }
-    if ($Pin -notmatch '^[0-9]{4}$') { throw 'The PIN has 4 digits' }
+    if ($Pin -notmatch '^[0-9]{4}$') { throw $(if (Get-Command T -ErrorAction SilentlyContinue) { T 'err_pin_digits' } else { 'The PIN has 4 digits' }) }
     $bytes = [Text.Encoding]::UTF8.GetByteCount($Name)
     if ($bytes -lt 1 -or $bytes -gt 128) { throw 'Device name must be 1-128 bytes' }
 }

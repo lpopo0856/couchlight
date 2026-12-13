@@ -69,6 +69,23 @@ foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @
 $v1=$cfg.Clone(); $v1.schema=1; $v1.audio=$true; $v1.Remove('excludes'); $v1.Remove('displaySafety')
 Test-Settings $v1; Check $true 'Accepts v0.1 profile'
 
+# Languages: every translation has exactly the English keys and the same {n} placeholders.
+. "$root\src\I18n.ps1"
+$enTable=Read-LanguageTable 'en'
+foreach ($code in $Languages.Keys) {
+    $table=Read-LanguageTable $code
+    $missing=@($enTable.Keys | Where-Object {!$table.ContainsKey($_)}); $extra=@($table.Keys | Where-Object {!$enTable.ContainsKey($_)})
+    Check (!$missing -and !$extra) "$code has the English keys (missing: $($missing -join ','); extra: $($extra -join ','))"
+    $bad=@($enTable.Keys | Where-Object {
+        (([regex]::Matches($enTable[$_],'\{\d\}').Value | Sort-Object -Unique) -join ',') -ne (([regex]::Matches("$($table[$_])",'\{\d\}').Value | Sort-Object -Unique) -join ',')
+    })
+    Check (!$bad) "$code keeps placeholders ($($bad -join ','))"
+}
+$used=[regex]::Matches((Get-Content "$root\src\*.ps1" -Raw) -join "`n","(?<![\w-])T '([a-z0-9_]+)'").ForEach({$_.Groups[1].Value}) | Sort-Object -Unique
+$unknown=@($used | Where-Object {$_ -ne 'key' -and !$enTable.ContainsKey($_)})
+Check (!$unknown) "Every T key exists ($($unknown -join ','))"
+Check ((Resolve-Language 'auto' 'zh-HK') -eq 'zh-TW' -and (Resolve-Language 'auto' 'zh-CN') -eq 'zh-CN' -and (Resolve-Language 'auto' 'ja-JP') -eq 'ja' -and (Resolve-Language 'auto' 'ko-KR') -eq 'ko' -and (Resolve-Language 'auto' 'de-DE') -eq 'en' -and (Resolve-Language 'ja' 'en-US') -eq 'ja') 'Language resolution'
+
 # Codec choice
 $cfg.codec='h264'; $l=Get-SunshineLines $cfg; Check (($l -contains 'hevc_mode = 1') -and ($l -contains 'av1_mode = 1')) 'H.264 only hides HEVC and AV1'
 $cfg.codec='hevc'; $l=Get-SunshineLines $cfg; Check (($l -contains 'av1_mode = 1') -and !($l -match '^hevc_mode')) 'HEVC hides AV1 only'
