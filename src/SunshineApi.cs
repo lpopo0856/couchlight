@@ -13,7 +13,7 @@ public sealed class SunshineApiResult {
 }
 
 public static class SunshineApi {
-    public static SunshineApiResult Send(string method, string baseUrl, string path, string user, string password, string caPemPath, string json) {
+    public static SunshineApiResult Send(string method, string baseUrl, string path, string user, string password, string caPemPath, string json, int timeoutSeconds) {
         byte[] pinned = X509Certificate2.CreateFromPem(System.IO.File.ReadAllText(caPemPath)).RawData;
         var handler = new HttpClientHandler();
         handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) => {
@@ -25,7 +25,7 @@ public static class SunshineApi {
         };
         using (handler)
         using (var client = new HttpClient(handler)) {
-            client.Timeout = TimeSpan.FromSeconds(10);
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
             var message = new HttpRequestMessage(new HttpMethod(method), baseUrl.TrimEnd('/') + path);
             string token = Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password));
             message.Headers.Authorization = new AuthenticationHeaderValue("Basic", token);

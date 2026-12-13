@@ -17,6 +17,61 @@ function Set-Health([string]$Message) {
     if ($Message) { $Message | Set-Content -LiteralPath $healthFile }
     elseif (Test-Path $healthFile) { Remove-Item -LiteralPath $healthFile }
 }
+# Notification-area icon while the watcher runs: double-click opens the panel, right-click for common actions.
+# The loop below pumps window messages while it waits, so the menu stays responsive.
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$script:zhTray = (Get-UICulture).Name -like 'zh*'
+function TT([string]$Zh, [string]$En) { if ($script:zhTray) { $Zh } else { $En } }
+function Start-CouchlightProcess([string[]]$Arguments) {
+    Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList (@(
+        '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`"$($script:Entry)`"") + $Arguments + @('-ProfileDir',"`"$homeDir`""))
+}
+function New-TrayIcon {
+    try {
+        $menu = [Windows.Forms.ContextMenuStrip]::new()
+        $open = $menu.Items.Add((TT '開啟控制台' 'Open control panel')); $open.Font = [Drawing.Font]::new($open.Font, [Drawing.FontStyle]::Bold)
+        $open.Add_Click({ Start-CouchlightProcess @('ui') })
+        $menu.Items.Add((TT '配對裝置…' 'Pair a device…')).Add_Click({ Start-CouchlightProcess @('pair') })
+        $menu.Items.Add((TT '開啟 Sunshine 管理頁' 'Open Sunshine admin page')).Add_Click({ Start-CouchlightProcess @('admin') })
+        [void]$menu.Items.Add('-')
+        $menu.Items.Add((TT '停止 Couchlight' 'Stop Couchlight')).Add_Click({ New-Item -ItemType File -Path $stopFile -Force | Out-Null })
+        $icon = [Windows.Forms.NotifyIcon]@{ Text = 'Couchlight'; ContextMenuStrip = $menu; Visible = $true }
+        $icon.Icon = if (Test-Path $IconFile) { [Drawing.Icon]::new($IconFile) } else { [Drawing.SystemIcons]::Application }
+        $icon.Add_MouseDoubleClick({ Start-CouchlightProcess @('ui') })
+        $icon
+    } catch { Write-Status "Tray icon unavailable: $($_.Exception.Message)"; $null }
+}
+function Set-TrayText([string]$State) {
+    if ($script:Tray) { $t = "Couchlight - $State"; if ($script:Tray.Text -ne $t) { $script:Tray.Text = $t.Substring(0, [Math]::Min(63, $t.Length)) } }
+}
+function Wait-Pumping([int]$Milliseconds) {
+    $until = [DateTime]::UtcNow.AddMilliseconds($Milliseconds)
+    while ([DateTime]::UtcNow -lt $until) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+}
+
+# A Moonlight client waiting for its PIN shows up in Sunshine's pending list. Open the PIN window once per request,
+# so nobody has to visit Sunshine's web page. Needs the password Couchlight manages; silent until it has one.
+$script:PairPrompted=@{}
+$script:PairError=''
+function Watch-Pairing {
+    if (!(Test-Path $credFile) -or !(Test-Path $pinFile)) {return}
+    try {$pending=@(Get-PendingPairings); $script:PairError=''}
+    catch {
+        if ($script:PairError -ne $_.Exception.Message) {$script:PairError=$_.Exception.Message; Write-Status "Pairing check: $($script:PairError)"}
+        return
+    }
+    $ids=@($pending | ForEach-Object {$_.id})
+    foreach ($old in @($script:PairPrompted.Keys)) {if ($old -notin $ids) {$script:PairPrompted.Remove($old)}}
+    foreach ($p in $pending) {
+        if ($script:PairPrompted.ContainsKey($p.id) -or $p.id -notmatch '^[0-9a-fA-F]{32}$') {continue}
+        $script:PairPrompted[$p.id]=Get-Date
+        Write-Status "Pairing request from $($p.name) ($($p.address))"
+        Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList @(
+            '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden',
+            '-File',"`"$($script:Entry)`"",'pair','-PairingId',$p.id,'-ProfileDir',"`"$homeDir`"")
+    }
+}
+
 function Move-Game($pr,$bounds){
     $h=$pr.MainWindowHandle
     if(!$h -or ($pr.Name -eq 'steamwebhelper' -and $pr.MainWindowTitle -notlike '*Big Picture*')){return}
@@ -66,6 +121,8 @@ function Start-Bridge {
     $seen=$null
     $errorText=''
     $orphanSince=$null
+    $tick=0
+    $script:Tray=New-TrayIcon
     Write-Status "Watcher ready ($BridgeVersion)"
     Set-Health ''
     try {
@@ -73,6 +130,7 @@ function Start-Bridge {
        try {
         $v=Get-StreamDisplay
         $sunshine=[bool](Get-Process sunshine -ErrorAction SilentlyContinue)
+        if ($sunshine -and (++$tick % 2) -eq 0) {Watch-Pairing}
         $online=$false
         if ($v -and $sunshine -and (Test-Path -LiteralPath $cfg.log)) {
             $file=Get-Item -LiteralPath $cfg.log
@@ -131,10 +189,14 @@ function Start-Bridge {
                 }
             }
         }
+        Set-TrayText $(if ($active) {TT '串流中' 'Streaming'} else {TT '待命' 'Ready'})
         if ($errorText) {$errorText=''; Set-Health ''}
        } catch {
            if ($errorText -ne $_.Exception.Message) {$errorText=$_.Exception.Message; Write-Status $errorText; Set-Health $errorText}
-       } finally {Start-Sleep -Milliseconds 1500}
+       } finally {Wait-Pumping 1500}
       }
-    } finally {Set-Health ''; Write-Status 'Watcher stopped'}
+    } finally {
+        if ($script:Tray) {$script:Tray.Visible=$false; $script:Tray.Dispose()}
+        Set-Health ''; Write-Status 'Watcher stopped'
+    }
 }

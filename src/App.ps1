@@ -107,6 +107,16 @@ function Show-SetupDialog {
     $primary = [Windows.Forms.CheckBox]@{ Text = T '串流時電視當主螢幕' 'Make the TV the main screen while streaming'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.primary -eq $true } else { $false }) }
     Add-Row (T '主螢幕' 'Main screen') $primary (T '遊戲會讀到電視的解析度並直接開在電視上。串流期間工作列和新視窗也會出現在電視；斷線後改回原本的主螢幕。' 'Games see the TV resolution and open on the TV. While streaming, the taskbar and new windows also appear there; the original main screen comes back when you disconnect.')
 
+    $codecs = @('auto', 'h264', 'hevc', 'av1')
+    $codecBox = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 430 }
+    $codecBox.Items.AddRange(@(
+        (T '自動：提供顯示卡能編碼的全部格式，由 Moonlight 挑（建議）' 'Automatic: offer every codec the GPU can encode; Moonlight picks (recommended)'),
+        (T '只用 H.264（相容性最好）' 'H.264 only (most compatible)'),
+        (T 'HEVC（不提供 AV1）' 'HEVC (AV1 not offered)'),
+        (T 'AV1（不提供 HEVC）' 'AV1 (HEVC not offered)')))
+    $codecBox.SelectedIndex = [Math]::Max(0, [array]::IndexOf($codecs, $(if ($cfg -and $cfg.codec) { $cfg.codec } else { 'auto' })))
+    Add-Row (T '影像編碼' 'Video codec') $codecBox (T 'Moonlight 會從 Sunshine 提供的格式中挑選，也可以在 Moonlight 設定裡指定。用戶端選了它無法硬體解碼的格式（畫面卡頓、解碼時間很長）時，在這裡限制格式。樹莓派 5 只能硬體解碼 HEVC。' 'Moonlight picks among the codecs Sunshine offers; you can also choose one in Moonlight''s settings. If a client picks a codec it cannot decode in hardware (stutter, long decode times), limit the codecs here. A Raspberry Pi 5 decodes only HEVC in hardware.')
+
     $sinkBox = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 430 }
     foreach ($o in $outputs) { [void]$sinkBox.Items.Add("$($o.Name) — $($o.Label)$(if ($o.Suggested) { T '（建議）' ' (suggested)' })") }
     [void]$sinkBox.Items.Add((T '不指定（由 Sunshine 決定）' "Don't set (Sunshine decides)"))
@@ -137,7 +147,7 @@ function Show-SetupDialog {
             $new = New-BridgeProfile -Device $devices[$displayBox.SelectedIndex] -Log $log -Steam (Get-SteamPath) `
                 -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([decimal]$hz.Value) -Sink $sink -Focus $focus.Checked `
                 -Excludes @($ex.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -ExtraRoots @(if ($cfg) { $cfg.extraRoots }) `
-                -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true }) -Primary $primary.Checked
+                -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true }) -Primary $primary.Checked -Codec $codecs[$codecBox.SelectedIndex]
             $script:SetupResult = $new
             $dlg.DialogResult = 'OK'
         } catch { Show-Message $_.Exception.Message 'Warning' | Out-Null }
@@ -246,14 +256,31 @@ function Update-PairLists {
         foreach ($cl in Get-PairedClients) { [void]$g.List.Items.Add([pscustomobject]@{ Uuid = $cl.uuid; Label = $cl.name }) }
         $g.Status.Text = if ($g.Pending.Items.Count) { '' } else { T '還沒有裝置在等待。先在 Moonlight 選這台電腦，再按「重新整理」。' 'No device is waiting. Pick this PC in Moonlight, then click Refresh.' }
     } catch { $g.Status.Text = $_.Exception.Message }
-    if ($g.Pending.Items.Count) { $g.Pending.SelectedIndex = 0 }
+    if ($g.Pending.Items.Count) {
+        $want = @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($g.Want)
+        $g.Pending.SelectedIndex = [Math]::Max(0, $want)
+    }
     $g.Pair.Enabled = [bool]$g.Pending.Items.Count
 }
 
-function Show-PairDialog {
+# Standalone PIN window started by the watcher. Only one pairing window at a time, also across processes.
+function Show-PairPrompt([string]$PairingId) {
+    [void][Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)
+    [Windows.Forms.Application]::EnableVisualStyles()
+    Show-PairDialog -PairingId $PairingId -Standalone
+}
+
+function Show-PairDialog([string]$PairingId, [switch]$Standalone) {
+    $mutex = [Threading.Mutex]::new($false, 'Local\CouchlightPair')
+    if (!$mutex.WaitOne(0)) { $mutex.Dispose(); if (!$Standalone) { Show-Message (T '配對視窗已經開著。' 'The pairing window is already open.') | Out-Null }; return }
+    try { Show-PairDialogCore $PairingId $Standalone } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
+}
+
+function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
     if (!(Read-SunshineCredential)) { Show-Message (T '請先按「帳號密碼…」讓 Couchlight 管理 Sunshine 密碼。' 'First click "Password…" so Couchlight manages the Sunshine password.') 'Warning' | Out-Null; return }
     $d = New-Dialog (T '配對裝置' 'Pair a device'); $t = $d.Tag
-    $g = $script:Dlg = @{ Form = $d }
+    $g = $script:Dlg = @{ Form = $d; Want = $PairingId }
+    if ($Standalone) { $d.TopMost = $true; $d.StartPosition = 'CenterScreen'; $d.ShowInTaskbar = $true; if (Test-Path $script:IconFile) { $d.Icon = [Drawing.Icon]::new($script:IconFile) } }
     $steps = New-Label (T "1. 在電視的 Moonlight 選這台電腦，畫面會出現 4 位數 PIN。`r`n2. 在下面選那個裝置、輸入 PIN，按「配對」。" "1. In Moonlight on the TV, pick this PC. It shows a 4-digit PIN.`r`n2. Pick that device below, type the PIN and click Pair.")
     $steps.MaximumSize = [Drawing.Size]::new(480, 0); $t.Controls.Add($steps)
     $g.Pending = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 460; DisplayMember = 'Label' }
@@ -292,19 +319,47 @@ function Show-PairDialog {
         Update-PairLists
     } $row2 | Out-Null
     $t.Controls.Add($row2)
-    $d.Add_Shown({ Update-PairLists })
-    [void]$d.ShowDialog($script:Form)
+    $d.Add_Shown({ Update-PairLists; $script:Dlg.Pin.Focus(); $script:Dlg.Form.Activate(); [Media.SystemSounds]::Asterisk.Play() })
+    [void]$d.ShowDialog($(if ($Standalone) { $null } else { $script:Form }))
 }
 
-# Phase 1: open the admin page in the default browser with the password on the clipboard.
-# Phase 2 replaces this with a built-in window that signs in by itself.
-function Open-SunshineAdmin {
+# Fallback when the built-in window cannot be used: the default browser, with the password on the clipboard.
+function Open-SunshineAdminInBrowser([string]$Why) {
     $cred = try { Read-SunshineCredential } catch { $null }
+    $text = if ($Why) { (T '內建視窗無法使用：' 'The built-in window is unavailable: ') + $Why + "`r`n`r`n" } else { '' }
     if ($cred) {
         [Windows.Forms.Clipboard]::SetText($cred.password)
-        Show-Message ((T "密碼已複製到剪貼簿。瀏覽器若出現憑證警告，那是 Sunshine 的自簽憑證，可以繼續。`r`n帳號：" "The password is on the clipboard. If the browser warns about the certificate, it is Sunshine's self-signed one; continue.`r`nUsername: ") + $cred.user) | Out-Null
+        $text += (T "改用瀏覽器開啟，密碼已複製到剪貼簿。瀏覽器若出現憑證警告，那是 Sunshine 的自簽憑證，可以繼續。`r`n帳號：" "Opening your browser instead; the password is on the clipboard. If the browser warns about the certificate, it is Sunshine's self-signed one; continue.`r`nUsername: ") + $cred.user
     }
+    if ($text) { Show-Message $text | Out-Null }
     Start-Process $script:SunshineUrl
+}
+
+# Sunshine's admin page in Couchlight's own window, signed in automatically.
+function Open-SunshineAdmin([switch]$Standalone) {
+    if (!(Test-Path $script:credFile)) {
+        Show-Message (T '請先按「帳號密碼…」讓 Couchlight 管理 Sunshine 密碼，之後開啟管理頁就會自動登入。' 'First click "Password…" so Couchlight manages the Sunshine password; the admin page then signs in by itself.') 'Warning' | Out-Null
+        return
+    }
+    if ($script:AdminWindow -and !$script:AdminWindow.IsDisposed) { $script:AdminWindow.Activate(); return }
+    if (!(Test-WebViewSdk)) {
+        $ask = T "內建管理頁視窗需要 Microsoft 的 WebView2 SDK（約 10 MB），第一次使用時從 nuget.org 下載：`r`n`r`n  Microsoft.Web.WebView2 $($script:WebViewSdk.Version)`r`n  授權：Microsoft 的 BSD 式授權（下載後存於 $($script:sdkDir)\LICENSE.txt）`r`n`r`n下載後會核對雜湊值與 Microsoft 的數位簽章。要下載嗎？選「否」改用瀏覽器開啟。" "The built-in admin window needs Microsoft's WebView2 SDK (about 10 MB), downloaded once from nuget.org:`r`n`r`n  Microsoft.Web.WebView2 $($script:WebViewSdk.Version)`r`n  License: Microsoft's BSD-style license (saved as $($script:sdkDir)\LICENSE.txt)`r`n`r`nThe download is checked against its published hash and Microsoft's signature. Download now? Choose No to use your browser instead."
+        if ((Show-Message $ask 'Question' 'YesNo') -ne 'Yes') { Open-SunshineAdminInBrowser; return }
+        try {
+            if ($script:Form) { $script:Form.UseWaitCursor = $true }
+            Install-WebViewSdk
+        } catch { Open-SunshineAdminInBrowser $_.Exception.Message; return }
+        finally { if ($script:Form) { $script:Form.UseWaitCursor = $false } }
+    }
+    try { $w = New-SunshineAdminWindow (T 'Sunshine 管理頁 — Couchlight' 'Sunshine admin — Couchlight') }
+    catch { Open-SunshineAdminInBrowser $_.Exception.Message; return }
+    $script:AdminWindow = $w
+    $w.Add_FormClosed({ if ($script:AdminWindow.LastError -match 'Initialization|WebView2|runtime') { Open-SunshineAdminInBrowser $script:AdminWindow.LastError } })
+    if ($Standalone) {
+        [void][Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)
+        [Windows.Forms.Application]::EnableVisualStyles()
+        [Windows.Forms.Application]::Run($w)
+    } else { $w.Show() }
 }
 
 # ---------------------------------------------------------------- main window
@@ -510,7 +565,12 @@ function New-BridgeWindow {
 
 function Show-BridgeApp {
     $mutex = [Threading.Mutex]::new($false, 'Local\CouchlightUI')
-    if (!$mutex.WaitOne(0)) { return }
+    if (!$mutex.WaitOne(0)) {
+        # Already open (for example from the tray icon): bring that window to the front instead.
+        Add-Type -AssemblyName Microsoft.VisualBasic
+        try { [Microsoft.VisualBasic.Interaction]::AppActivate('Couchlight') } catch {}
+        return
+    }
     try {
         [void][Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)
         [Windows.Forms.Application]::EnableVisualStyles()

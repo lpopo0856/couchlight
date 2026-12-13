@@ -2,7 +2,7 @@
 $script:ManagedKeys = @(
     'output_name', 'dd_configuration_option', 'dd_resolution_option', 'dd_manual_resolution',
     'dd_refresh_rate_option', 'dd_manual_refresh_rate', 'dd_config_revert_on_disconnect',
-    'dd_config_revert_delay', 'audio_sink', 'origin_web_ui_allowed'
+    'dd_config_revert_delay', 'audio_sink', 'origin_web_ui_allowed', 'hevc_mode', 'av1_mode'
 )
 # Folders under steamapps\common that ship with Steam or are not games.
 $script:DefaultExcludes = @('wallpaper_engine', 'SteamVR', 'Steamworks Shared', 'Steam Controller Configs')
@@ -87,6 +87,7 @@ function Test-Settings($Config) {
     }
     if ($null -ne $Config.displaySafety -and $Config.displaySafety -isnot [bool]) { throw 'Expected boolean for displaySafety' }
     if ($null -ne $Config.primary -and $Config.primary -isnot [bool]) { throw 'Expected boolean for primary' }
+    if ($null -ne $Config.codec -and $Config.codec -notin 'auto', 'h264', 'hevc', 'av1') { throw 'Invalid codec' }
 }
 
 # Shortest invariant text for a refresh rate: 60 -> "60", 59.95 -> "59.95". Strings and numbers from settings.json both work.
@@ -111,6 +112,13 @@ function Get-SunshineLines($Config) {
     'dd_config_revert_delay = 1500'
     # Sunshine moves all host audio to this sink while streaming and switches back afterwards.
     if ($Config.sink) { "audio_sink = $($Config.sink)" }
+    # Moonlight picks the codec among those Sunshine offers. 'auto' offers all the GPU can encode;
+    # the others hide codecs a client would pick but cannot decode well. H.264 is always offered.
+    switch ($Config.codec) {
+        'h264' { 'hevc_mode = 1'; 'av1_mode = 1' }
+        'hevc' { 'av1_mode = 1' }
+        'av1'  { 'hevc_mode = 1' }
+    }
     # Couchlight manages the admin password, so keep Sunshine's admin page on this PC only.
     'origin_web_ui_allowed = pc'
 }

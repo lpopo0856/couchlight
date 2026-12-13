@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — preview
+
+- **Notification-area icon.** While Couchlight runs, its icon sits next to the clock like Sunshine's. Double-click opens the control panel; right-click for *Pair a device…*, *Open Sunshine admin page* and *Stop Couchlight*.
+- **PIN window pops up by itself.** When Moonlight starts pairing, Couchlight notices the waiting request (it checks Sunshine every 3 seconds) and opens the PIN window with that device selected. Type the PIN Moonlight shows and click *Pair*. Needs the password Couchlight manages (0.4.0).
+- **Built-in Sunshine admin window that signs in by itself.** *Open admin page* shows Sunshine in Couchlight's own window: it answers Sunshine's login automatically, trusts only Sunshine's own certificate (so there is no certificate warning), and opens any other address in your browser. It uses Microsoft's WebView2 SDK, downloaded once from nuget.org after you agree; the package hash and Microsoft's signature are checked before anything is used. Without it, the page opens in your browser with the password on the clipboard.
+- **Video codec choice** in Setup (`codec`, setup `-Codec`): *Automatic* (default) offers every codec the GPU can encode and Moonlight picks; *H.264 only*, *HEVC* (no AV1) or *AV1* (no HEVC) hide the others, for clients that would pick a codec they cannot decode in hardware. Written to Sunshine as `hevc_mode` / `av1_mode`.
+- Fixed: submitting a PIN could time out at the same moment Sunshine answered.
+
 ## 0.4.0 — preview
 
 - **Sunshine admin account managed by Couchlight.** *Password…* in the Sunshine section resets Sunshine's admin login to user `couchlight` with a random 32-character password (`sunshine-password-reset`, administrator approval, restarts Sunshine), or saves the username and password you already use. The password is stored encrypted for your Windows account only (DPAPI, `sunshine-cred.bin`). The dialog can show and copy it, so you can always sign in to `https://localhost:47990` yourself.

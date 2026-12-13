@@ -1,5 +1,5 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.4.0-preview'
+$script:BridgeVersion = '0.5.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
@@ -7,6 +7,19 @@ $script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'Couchlig
 $script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
 $script:SunshineUser = 'couchlight'
 $script:SunshineUrl = 'https://localhost:47990'
+# Microsoft's WebView2 SDK, downloaded from nuget.org on first use of the built-in admin window (not bundled).
+# The package hash is the SHA-512 nuget.org publishes for this version; the DLLs must carry Microsoft's signature.
+$script:WebViewSdk = @{
+    Version = '1.0.4370.26'
+    Url     = 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg'
+    Sha512  = '6y+vmgBDP/1YeSZiQt9JRSj3w5ffdiL/uu/SwIQ3hSgyvqcnRGunhOvwGGG5WOrDp150G6MP8JjRG8AtW5FZ5w=='
+    Files   = [ordered]@{
+        'lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll'     = 'Microsoft.Web.WebView2.Core.dll'
+        'lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.WinForms.dll' = 'Microsoft.Web.WebView2.WinForms.dll'
+        'runtimes/win-x64/native/WebView2Loader.dll'                   = 'WebView2Loader.dll'
+        'LICENSE.txt'                                                  = 'LICENSE.txt'
+    }
+}
 
 function Initialize-BridgePaths([string]$Dir) {
     if (!$Dir) {
@@ -25,6 +38,8 @@ function Initialize-BridgePaths([string]$Dir) {
     # Sunshine admin password (DPAPI, this Windows user only) and a copy of Sunshine's public certificate to pin.
     $script:credFile = Join-Path $Dir 'sunshine-cred.bin'
     $script:pinFile = Join-Path $Dir 'sunshine-cert.pem'
+    $script:sdkDir = Join-Path $Dir "webview2-sdk\$($script:WebViewSdk.Version)"
+    $script:webDataDir = Join-Path $Dir 'webview'
     # One watcher per profile. The default profile keeps the original name; other folders (tests, -ProfileDir) get their own.
     $local = [Environment]::GetFolderPath('LocalApplicationData')
     $script:MutexName = if ($Dir -in (Join-Path $local 'Couchlight'), (Join-Path $local 'LivingRoomBridge')) { 'Local\Couchlight-v1' } else {
@@ -113,36 +128,88 @@ function Read-SunshineCredential {
 }
 
 # Calls Sunshine's local admin API with the saved password, trusting only the pinned Sunshine certificate.
-function Invoke-SunshineApi([string]$Method, [string]$Path, $Body, $Credential) {
+function Invoke-SunshineApi([string]$Method, [string]$Path, $Body, $Credential, [int]$TimeoutSeconds = 10) {
     if (!$Credential) { $Credential = Read-SunshineCredential }
     if (!$Credential) { throw 'No Sunshine password saved. Reset it in the Sunshine section first.' }
     if (!(Test-Path -LiteralPath $script:pinFile)) { throw 'Sunshine''s certificate is not trusted yet. Reset the password in the Sunshine section.' }
     if (!('SunshineApi' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'SunshineApi.cs') }
     $json = if ($null -ne $Body) { ConvertTo-Json -InputObject $Body -Compress } else { $null }
-    try { $r = [SunshineApi]::Send($Method, $script:SunshineUrl, $Path, $Credential.user, $Credential.password, $script:pinFile, $json) }
+    try { $r = [SunshineApi]::Send($Method, $script:SunshineUrl, $Path, $Credential.user, $Credential.password, $script:pinFile, $json, $TimeoutSeconds) }
     catch { throw "Could not reach Sunshine: $($_.Exception.InnerException.Message)" }
     if ($r.Status -eq 401) { throw 'Sunshine rejected the saved username or password.' }
     if ($r.Status -ge 400) { throw "Sunshine $Path failed ($($r.Status)): $($r.Body)" }
     if ($r.Body) { $r.Body | ConvertFrom-Json } else { $null }
 }
+function Test-WebViewSdk {
+    foreach ($name in $script:WebViewSdk.Files.Values) { if (!(Test-Path -LiteralPath (Join-Path $script:sdkDir $name))) { return $false } }
+    $true
+}
+
+function Install-WebViewSdk {
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('couchlight-sdk-' + [guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($work)
+    try {
+        $pkg = Join-Path $work 'sdk.nupkg'
+        Invoke-WebRequest -Uri $script:WebViewSdk.Url -OutFile $pkg -UseBasicParsing
+        $hash = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($pkg)))
+        if ($hash -ne $script:WebViewSdk.Sha512) { throw 'The downloaded WebView2 SDK does not match the expected hash. Nothing was installed.' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($pkg)
+        $stage = Join-Path $work 'out'; [void][IO.Directory]::CreateDirectory($stage)
+        try {
+            foreach ($entry in $script:WebViewSdk.Files.GetEnumerator()) {
+                $item = $zip.GetEntry($entry.Key); if (!$item) { throw "WebView2 SDK is missing $($entry.Key)" }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($item, (Join-Path $stage $entry.Value), $true)
+            }
+        } finally { $zip.Dispose() }
+        foreach ($dll in Get-ChildItem $stage -Filter *.dll) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $dll.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') { throw "$($dll.Name) is not signed by Microsoft. Nothing was installed." }
+        }
+        if (Test-Path -LiteralPath $script:sdkDir) { Remove-Item -LiteralPath $script:sdkDir -Recurse -Force }
+        [void][IO.Directory]::CreateDirectory((Split-Path $script:sdkDir -Parent))
+        Move-Item -LiteralPath $stage -Destination $script:sdkDir
+    } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# Compiles the admin window against the downloaded SDK (once per process) and returns a new window.
+function New-SunshineAdminWindow([string]$Title) {
+    $cred = Read-SunshineCredential
+    if (!$cred) { throw 'No Sunshine password saved.' }
+    if (!(Test-Path -LiteralPath $script:pinFile)) { throw 'Sunshine''s certificate is not trusted yet.' }
+    if (!('SunshineAdminWindow' -as [type])) {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $refs = @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll') | ForEach-Object { Join-Path $script:sdkDir $_ }
+        foreach ($r in $refs) { Add-Type -Path $r }
+        $framework = 'System.Windows.Forms', 'System.Windows.Forms.Primitives', 'System.Drawing', 'System.Drawing.Primitives', 'System.ComponentModel',
+            'System.ComponentModel.Primitives', 'System.ComponentModel.TypeConverter', 'System.Diagnostics.Process', 'System.Memory', 'System.Runtime',
+            'System.Runtime.InteropServices', 'System.Private.Uri', 'System.Threading.Tasks', 'System.Security.Cryptography', 'netstandard', 'mscorlib', 'System', 'System.Core'
+        Add-Type -Path (Join-Path $PSScriptRoot 'webview\SunshineAdminWindow.cs') -ReferencedAssemblies ($refs + $framework) -IgnoreWarnings -WarningAction SilentlyContinue
+    }
+    $w = [SunshineAdminWindow]::new($script:SunshineUrl, $cred.user, $cred.password, $script:pinFile, $script:webDataDir, $Title)
+    if (Test-Path $script:IconFile) { $w.Icon = [Drawing.Icon]::new($script:IconFile) }
+    $w
+}
+
 function Get-PairedClients { @((Invoke-SunshineApi GET '/api/clients/list').named_certs) }
 function Get-PendingPairings { @((Invoke-SunshineApi GET '/api/pin').pairings) }
 function Submit-PairingPin([string]$PairingId, [string]$Pin, [string]$Name) {
     Test-PairingInput $PairingId $Pin $Name
-    [bool](Invoke-SunshineApi POST '/api/pin' @{ pairing_id = $PairingId; pin = $Pin; name = $Name }).status
+    # Sunshine answers only after the client finishes pairing or gives up (up to its 10 s ping timeout).
+    [bool](Invoke-SunshineApi POST '/api/pin' @{ pairing_id = $PairingId; pin = $Pin; name = $Name } $null 30).status
 }
 function Remove-PairedClient([string]$Uuid) { [bool](Invoke-SunshineApi POST '/api/clients/unpair' @{ uuid = $Uuid }).status }
 
 function New-BridgeProfile {
     param($Device, [string]$Log, [string]$Steam, [int]$Width, [int]$Height, [decimal]$Hz,
-          [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true, [bool]$Primary = $false)
+          [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true, [bool]$Primary = $false, [string]$Codec = 'auto')
     $code = Get-DisplayCode $Device
     if (!$Steam -or !(Test-Path -LiteralPath (Join-Path $Steam 'steam.exe'))) { throw 'Steam was not found. Pass -SteamPath with your Steam installation folder.' }
     $cfg = [ordered]@{
         schema = 3; log = $Log; steam = $Steam; displayCode = $code; displayId = $Device.device_id
         width = $Width; height = $Height; hz = [double]$Hz; sink = $Sink
         focus = $Focus; extraRoots = @($ExtraRoots | Where-Object { $_ }); excludes = @($Excludes | Where-Object { $_ })
-        displaySafety = $DisplaySafety; primary = $Primary
+        displaySafety = $DisplaySafety; primary = $Primary; codec = $Codec
     }
     Test-Settings ([pscustomobject]$cfg)
     $cfg

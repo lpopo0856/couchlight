@@ -69,6 +69,15 @@ foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @
 $v1=$cfg.Clone(); $v1.schema=1; $v1.audio=$true; $v1.Remove('excludes'); $v1.Remove('displaySafety')
 Test-Settings $v1; Check $true 'Accepts v0.1 profile'
 
+# Codec choice
+$cfg.codec='h264'; $l=Get-SunshineLines $cfg; Check (($l -contains 'hevc_mode = 1') -and ($l -contains 'av1_mode = 1')) 'H.264 only hides HEVC and AV1'
+$cfg.codec='hevc'; $l=Get-SunshineLines $cfg; Check (($l -contains 'av1_mode = 1') -and !($l -match '^hevc_mode')) 'HEVC hides AV1 only'
+$cfg.codec='av1'; $l=Get-SunshineLines $cfg; Check (($l -contains 'hevc_mode = 1') -and !($l -match '^av1_mode')) 'AV1 hides HEVC only'
+$cfg.codec='auto'; Check (!((Get-SunshineLines $cfg) -match '^(hevc|av1)_mode')) 'Automatic leaves codecs to Sunshine'
+$cfg.codec='vp9'; $blocked=$false; try {Get-SunshineLines $cfg} catch {$blocked=$true}; Check $blocked 'Rejects unknown codec'
+$cfg.Remove('codec')
+Check (((Merge-SunshineConfig @('hevc_mode = 3','x = 1') (Get-SunshineLines $cfg)) -match '^hevc_mode').Count -eq 0) 'Old codec lines replaced'
+
 # Sunshine admin password and pairing input
 $pw=New-SunshinePassword
 Check ($pw.Length -eq 32 -and $pw -cmatch '^[A-Za-z2-9]+$' -and $pw -ne (New-SunshinePassword)) 'Random Sunshine password'
@@ -124,6 +133,11 @@ if ($IsWindows) {
         Check ($homeDir -eq "$legacyTmp\Couchlight") 'Prefers the Couchlight profile folder'
         $env:LOCALAPPDATA=$tmp; Initialize-BridgePaths
         Check ($MutexName -like 'Local\Couchlight-v1-*') 'Test profile gets its own watcher lock'
+        Check (!(Test-WebViewSdk) -and $sdkDir.StartsWith($tmp)) 'WebView2 SDK lives in the profile and starts missing'
+        Check ($WebViewSdk.Url -like 'https://api.nuget.org/*' -and [Convert]::FromBase64String($WebViewSdk.Sha512).Length -eq 64) 'WebView2 SDK pinned to nuget.org with a SHA-512'
+        Save-SunshineCredential 'couchlight' 'Example123'
+        Check ((Read-SunshineCredential).password -eq 'Example123' -and ![IO.File]::ReadAllText($credFile).Contains('Example123')) 'Password stored encrypted'
+        Remove-Item $credFile
         . "$root\src\App.ps1"
         # Fail the test instead of showing WinForms' "unhandled exception" dialog.
         [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)

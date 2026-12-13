@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients','pair','admin')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -11,7 +11,9 @@ param(
     [ValidateRange(1,500)][decimal]$Hz=60,
     [switch]$Focus,
     [switch]$Primary,
-    [string]$ProfileDir
+    [ValidateSet('auto','h264','hevc','av1')][string]$Codec='auto',
+    [string]$ProfileDir,
+    [string]$PairingId
 )
 $ErrorActionPreference='Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -54,6 +56,12 @@ function Write-SunshineConf([string]$Conf, [string[]]$Lines) {
 
 $entry = $script:Entry
 
+# PIN window for one pairing request; the watcher opens it when Moonlight starts pairing.
+if ($Action -eq 'pair') { . "$PSScriptRoot\src\App.ps1"; Show-PairPrompt $PairingId; return }
+
+# Sunshine's admin page in Couchlight's window (from the tray icon).
+if ($Action -eq 'admin') { . "$PSScriptRoot\src\App.ps1"; Open-SunshineAdmin -Standalone; return }
+
 if ($Action -eq 'ui') { Update-LegacyShortcuts; . "$PSScriptRoot\src\App.ps1"; Show-BridgeApp; return }
 
 if ($Action -eq 'inspect') {
@@ -78,7 +86,7 @@ if ($Action -eq 'setup') {
     $i = Select-Entry $labels 'Select the virtual speaker Sunshine streams from'
     $sink = if ($i -lt $devices.Count) { $devices[$i].Id } else { '' }
     $cfg = New-BridgeProfile -Device $device -Log $SunshineLog -Steam (Get-SteamPath $SteamPath) -Width $Width -Height $Height -Hz $Hz `
-        -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @() -Primary ([bool]$Primary)
+        -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @() -Primary ([bool]$Primary) -Codec $Codec
     $lines = Get-SunshineLines ([pscustomobject]$cfg)
     Write-Host ($lines -join [Environment]::NewLine)
     if ((Read-Host 'Save local profile and snippet? Type YES') -cne 'YES') { return }
