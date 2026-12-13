@@ -86,6 +86,7 @@ function Test-Settings($Config) {
         if ($item -notmatch '^[^*?"<>|\r\n]+$') { throw 'Exclusions cannot contain wildcards or line breaks' }
     }
     if ($null -ne $Config.displaySafety -and $Config.displaySafety -isnot [bool]) { throw 'Expected boolean for displaySafety' }
+    if ($null -ne $Config.primary -and $Config.primary -isnot [bool]) { throw 'Expected boolean for primary' }
 }
 
 # Shortest invariant text for a refresh rate: 60 -> "60", 59.95 -> "59.95". Strings and numbers from settings.json both work.
@@ -99,7 +100,9 @@ function Format-RefreshRate($Value) {
 function Get-SunshineLines($Config) {
     Test-Settings $Config
     "output_name = $($Config.displayId)"
-    'dd_configuration_option = ensure_active'
+    # ensure_primary: while streaming the virtual display is the main screen, so games list its modes and open there.
+    # ensure_active (default): it is an extra screen and the PC's own main screen stays put.
+    "dd_configuration_option = $(if ($Config.primary -eq $true) { 'ensure_primary' } else { 'ensure_active' })"
     'dd_resolution_option = manual'
     "dd_manual_resolution = $($Config.width)x$($Config.height)"
     'dd_refresh_rate_option = manual'

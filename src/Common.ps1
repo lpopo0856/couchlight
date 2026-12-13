@@ -1,5 +1,5 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.3.1-preview'
+$script:BridgeVersion = '0.3.2-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
@@ -93,14 +93,14 @@ function Get-SunshineConf([string]$Log) { Join-Path (Split-Path $Log -Parent) 's
 
 function New-BridgeProfile {
     param($Device, [string]$Log, [string]$Steam, [int]$Width, [int]$Height, [decimal]$Hz,
-          [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true)
+          [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true, [bool]$Primary = $false)
     $code = Get-DisplayCode $Device
     if (!$Steam -or !(Test-Path -LiteralPath (Join-Path $Steam 'steam.exe'))) { throw 'Steam was not found. Pass -SteamPath with your Steam installation folder.' }
     $cfg = [ordered]@{
         schema = 3; log = $Log; steam = $Steam; displayCode = $code; displayId = $Device.device_id
         width = $Width; height = $Height; hz = [double]$Hz; sink = $Sink
         focus = $Focus; extraRoots = @($ExtraRoots | Where-Object { $_ }); excludes = @($Excludes | Where-Object { $_ })
-        displaySafety = $DisplaySafety
+        displaySafety = $DisplaySafety; primary = $Primary
     }
     Test-Settings ([pscustomobject]$cfg)
     $cfg

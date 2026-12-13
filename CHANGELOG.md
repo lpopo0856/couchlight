@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 — preview
+
+- New option *Make the TV the main screen while streaming* (`primary`, setup `-Primary`). Many games read only the Windows main screen: they list its resolutions and open on it, so with the TV as an extra screen a 4K stream still showed a 1440p game. With the option on, Couchlight writes `dd_configuration_option = ensure_primary`; Sunshine restores the original main screen after you disconnect. Off by default.
+
 ## 0.3.1 — preview
 
 - The refresh rate accepts decimals such as `59.95`. Many TVs run a 1440p mode at 59.95 Hz, not 60; streaming exactly 60 fps to them drops a frame about every 20 seconds, which shows as a small periodic stutter. Set Couchlight and the virtual display to the TV's real rate (the display driver must offer that mode, for example `<refresh_rate>59.95</refresh_rate>` in Virtual Display Driver's `vdd_settings.xml`).

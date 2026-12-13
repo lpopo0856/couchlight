@@ -104,6 +104,9 @@ function Show-SetupDialog {
     $focus = [Windows.Forms.CheckBox]@{ Text = T '遊戲啟動時自動切換焦點（讓手把有反應）' 'Bring games to the front at launch (controller input)'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.focus } else { $true }) }
     Add-Row (T '焦點' 'Focus') $focus ''
 
+    $primary = [Windows.Forms.CheckBox]@{ Text = T '串流時電視當主螢幕' 'Make the TV the main screen while streaming'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.primary -eq $true } else { $false }) }
+    Add-Row (T '主螢幕' 'Main screen') $primary (T '遊戲會讀到電視的解析度並直接開在電視上。串流期間工作列和新視窗也會出現在電視；斷線後改回原本的主螢幕。' 'Games see the TV resolution and open on the TV. While streaming, the taskbar and new windows also appear there; the original main screen comes back when you disconnect.')
+
     $sinkBox = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 430 }
     foreach ($o in $outputs) { [void]$sinkBox.Items.Add("$($o.Name) — $($o.Label)$(if ($o.Suggested) { T '（建議）' ' (suggested)' })") }
     [void]$sinkBox.Items.Add((T '不指定（由 Sunshine 決定）' "Don't set (Sunshine decides)"))
@@ -134,7 +137,7 @@ function Show-SetupDialog {
             $new = New-BridgeProfile -Device $devices[$displayBox.SelectedIndex] -Log $log -Steam (Get-SteamPath) `
                 -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([decimal]$hz.Value) -Sink $sink -Focus $focus.Checked `
                 -Excludes @($ex.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -ExtraRoots @(if ($cfg) { $cfg.extraRoots }) `
-                -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true })
+                -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true }) -Primary $primary.Checked
             $script:SetupResult = $new
             $dlg.DialogResult = 'OK'
         } catch { Show-Message $_.Exception.Message 'Warning' | Out-Null }

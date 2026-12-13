@@ -10,6 +10,7 @@ param(
     [ValidateRange(200,16384)][int]$Height=1440,
     [ValidateRange(1,500)][decimal]$Hz=60,
     [switch]$Focus,
+    [switch]$Primary,
     [string]$ProfileDir
 )
 $ErrorActionPreference='Stop'
@@ -77,7 +78,7 @@ if ($Action -eq 'setup') {
     $i = Select-Entry $labels 'Select the virtual speaker Sunshine streams from'
     $sink = if ($i -lt $devices.Count) { $devices[$i].Id } else { '' }
     $cfg = New-BridgeProfile -Device $device -Log $SunshineLog -Steam (Get-SteamPath $SteamPath) -Width $Width -Height $Height -Hz $Hz `
-        -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @()
+        -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @() -Primary ([bool]$Primary)
     $lines = Get-SunshineLines ([pscustomobject]$cfg)
     Write-Host ($lines -join [Environment]::NewLine)
     if ((Read-Host 'Save local profile and snippet? Type YES') -cne 'YES') { return }

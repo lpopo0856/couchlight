@@ -7,7 +7,7 @@ Run `pwsh -NoProfile -File .\tests\Test.ps1` on Windows. This compiles the inter
 Start with one client, no unsaved work and a backup of Sunshine settings. Use a borderless game. Record results per Windows, Sunshine, client and driver version.
 
 - [ ] With no client, both physical monitors keep their layout. Steam launched locally uses local speakers.
-- [ ] Connect via Moonlight. Confirm the virtual screen becomes active without replacing the primary screen. Compare capture resolution and refresh rate in Sunshine's log with the requested mode.
+- [ ] Connect via Moonlight. Confirm the virtual screen becomes active without replacing the primary screen (or, with the main-screen option on, becomes primary and hands it back after disconnect). Compare capture resolution and refresh rate in Sunshine's log with the requested mode.
 - [ ] Launch Big Picture and a game. Check controller focus and window placement. Confirm the regular Steam window is left alone.
 - [ ] With a virtual speaker selected, play a browser clip and a game while streaming: both are heard on the TV and the PC speakers are silent. After disconnecting, audio returns to the PC speakers.
 - [ ] Turn each physical monitor off and back on. Check stream statistics for sustained frame loss.

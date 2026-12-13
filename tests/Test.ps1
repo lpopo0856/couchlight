@@ -46,6 +46,9 @@ Check (Test-GamePath 'D:\Games\steamapps\common\Demo\game.exe' $roots @('D:\Game
 $cfg=@{schema=3;displayId=$catalog.device_id;displayCode='ABC0123';log='C:\Demo\sunshine.log';steam='C:\Steam';width=1920;height=1080;hz=60;sink='';focus=$false;extraRoots=@();excludes=@('wallpaper_engine');displaySafety=$true}
 $lines=Get-SunshineLines $cfg
 Check ($lines -contains 'dd_configuration_option = ensure_active') 'Extended display'
+$prim=$cfg.Clone(); $prim.primary=$true
+Check ((Get-SunshineLines $prim) -contains 'dd_configuration_option = ensure_primary') 'Virtual display as main screen'
+$prim.primary='yes'; $blocked=$false; try {Test-Settings $prim} catch {$blocked=$true}; Check $blocked 'Rejects non-boolean primary'
 Check ($lines -contains 'dd_manual_resolution = 1920x1080') 'Custom resolution'
 Check (!($lines -match 'audio_sink')) 'No audio_sink without a virtual speaker'
 $cfg.sink='{0.0.0.00000000}.{00000000-0000-0000-0000-000000000002}'

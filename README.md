@@ -4,7 +4,7 @@
 
 **Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and Sunshine sends the PC's audio to the TV while you stream.
 
-**v0.3.1 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
+**v0.3.2 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
 
 ```text
 Windows gaming PC
