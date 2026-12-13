@@ -1,10 +1,13 @@
-﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.6.1-preview'
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Shared state and helpers for the command line, the watcher and the UI.
+$script:BridgeVersion = '0.7.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
 $script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'Couchlight.lnk'
 $script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
+# Present when Couchlight was installed with the MSI: shortcuts start it instead of pwsh, so no console window flashes.
+$script:Launcher = Join-Path $script:AppRoot 'Couchlight.exe'
 . "$PSScriptRoot\I18n.ps1"
 $script:SunshineUser = 'couchlight'
 $script:SunshineUrl = 'https://localhost:47990'
@@ -229,11 +232,16 @@ function Get-ApplyState($Config) {
     if (Test-ConfigApplied (Get-Content -LiteralPath $conf) (Get-SunshineLines $Config)) { 'applied' } else { 'pending' }
 }
 
+# Starts another Couchlight process (watcher, PIN window, admin page). Couchlight.exe when installed, so no console flashes.
+function Start-CouchlightProcess([string[]]$Arguments) {
+    if (Test-Path -LiteralPath $script:Launcher) { Start-Process $script:Launcher -ArgumentList $Arguments; return }
+    Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList (@(
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$($script:Entry)`"") + $Arguments)
+}
+
 function Start-BridgeBackground {
     if (Test-Running) { return $true }
-    Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList @(
-        '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-        '-File', "`"$($script:Entry)`"", 'run')
+    Start-CouchlightProcess @('run')
     for ($n = 0; $n -lt 30 -and !(Test-Running); $n++) { Start-Sleep -Milliseconds 200 }
     Test-Running
 }
@@ -248,8 +256,13 @@ function Stop-Bridge {
 
 function New-BridgeShortcut([string]$Path, [string]$Action) {
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
-    $link.TargetPath = Get-PwshPath
-    $link.Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$($script:Entry)`" $Action"
+    if (Test-Path -LiteralPath $script:Launcher) {
+        $link.TargetPath = $script:Launcher
+        $link.Arguments = $Action
+    } else {
+        $link.TargetPath = Get-PwshPath
+        $link.Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$($script:Entry)`" $Action"
+    }
     $link.WorkingDirectory = $script:AppRoot
     $link.WindowStyle = 7
     if (Test-Path -LiteralPath $script:IconFile) { $link.IconLocation = "$($script:IconFile),0" }
@@ -259,7 +272,30 @@ function New-BridgeShortcut([string]$Path, [string]$Action) {
 
 function Test-OwnShortcut([string]$Path) {
     if (!(Test-Path -LiteralPath $Path)) { return $false }
-    (New-Object -ComObject WScript.Shell).CreateShortcut($Path).Arguments.Contains($script:Entry)
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+    $link.Arguments.Contains($script:Entry) -or $link.TargetPath -eq $script:Launcher
+}
+
+# After an MSI install, point Couchlight shortcuts made by a ZIP copy (pwsh + some Couchlight.ps1) at Couchlight.exe.
+function Update-ZipShortcuts {
+    if (!(Test-Path -LiteralPath $script:Launcher)) { return }
+    $shell = New-Object -ComObject WScript.Shell
+    $links = @(@($script:LinkFile, 'run'), @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Couchlight.lnk'), 'ui'))
+    foreach ($l in $links) {
+        if (!(Test-Path -LiteralPath $l[0])) { continue }
+        $link = $shell.CreateShortcut($l[0])
+        if ($link.TargetPath -eq $script:Launcher -or $link.Arguments -notmatch '\\Couchlight\.ps1"') { continue }
+        New-BridgeShortcut $l[0] $l[1]
+    }
+}
+
+# Closes every Couchlight window and the watcher of this copy, so the installer can replace or remove its files.
+function Stop-CouchlightProcesses {
+    try { Stop-Bridge } catch { }
+    $mine = $script:Entry.ToLowerInvariant()
+    Get-CimInstance Win32_Process -Filter "Name='pwsh.exe'" | Where-Object {
+        $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($mine)
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 # 0.2.0 shortcuts were named 'LivingRoom Bridge' and started Bridge.ps1. Replace the ones that belong to this folder.

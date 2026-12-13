@@ -13,7 +13,9 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] Turn each physical monitor off and back on. Check stream statistics for sustained frame loss.
 - [ ] Disconnect without quitting the game. Confirm display rollback and local sound. Repeat with the game closed first, then reopen it locally for pending restoration.
 - [ ] Test session resume, network loss, stopping Sunshine and the next sign-in. Record any incomplete restoration.
-- [ ] Open the control panel with `Couchlight.cmd`, run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
+- [ ] Install the MSI (or open `Couchlight.cmd` from the ZIP), run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
+- [ ] MSI: install without administrator rights; Couchlight appears in the Start menu, on the desktop and in *Settings → Apps*. Install a newer MSI while the panel and watcher run: both close, files update without a "files in use" prompt, and the watcher starts again if Couchlight starts with Windows. Uninstall: the program folder, shortcuts and start-with-Windows shortcut are gone; `%LOCALAPPDATA%\Couchlight` stays.
+- [ ] Switch the language from the globe button and from the tray menu; panel, tray menu and PIN window follow. Set *Automatic* and confirm it matches the Windows display language.
 - [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
 - [ ] Open a program listed under Not games during a stream. Confirm it is not moved.
 - [ ] Stop and uninstall, then use Restore original Sunshine settings. Confirm the shortcut was removed and `sunshine.conf` matches the original values.

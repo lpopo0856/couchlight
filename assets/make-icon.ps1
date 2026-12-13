@@ -1,4 +1,5 @@
-﻿# Regenerates assets\Couchlight.ico (flat TV face, 16-256 px, PNG-compressed entries).
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Regenerates assets\Couchlight.ico (flat TV face, 16-256 px, PNG-compressed entries).
 # Usage: pwsh -NoProfile -File .\assets\make-icon.ps1
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'

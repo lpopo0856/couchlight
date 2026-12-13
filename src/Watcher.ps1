@@ -1,4 +1,5 @@
-﻿# Runs in the signed-in user's session. Sunshine owns display activation and rollback;
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs in the signed-in user's session. Sunshine owns display activation and rollback;
 # the watcher only restores a saved layout if Sunshine disappears while the virtual display is active.
 # Audio is Sunshine's job too: with audio_sink set it moves all host audio to the TV while streaming.
 Add-Type -Path "$PSScriptRoot\DesktopTools.cs"
@@ -20,17 +21,14 @@ function Set-Health([string]$Message) {
 # Notification-area icon while the watcher runs: double-click opens the panel, right-click for common actions.
 # The loop below pumps window messages while it waits, so the menu stays responsive.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-function Start-CouchlightProcess([string[]]$Arguments) {
-    Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList (@(
-        '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`"$($script:Entry)`"") + $Arguments + @('-ProfileDir',"`"$homeDir`""))
-}
+function Start-ProfileProcess([string[]]$Arguments) { Start-CouchlightProcess ($Arguments + @('-ProfileDir', "`"$homeDir`"")) }
 function New-TrayIcon {
     try {
         $menu = [Windows.Forms.ContextMenuStrip]::new()
         $open = $menu.Items.Add((T 'open_control_panel')); $open.Font = [Drawing.Font]::new($open.Font, [Drawing.FontStyle]::Bold)
-        $open.Add_Click({ Start-CouchlightProcess @('ui') })
-        $menu.Items.Add((T 'pair_a_device_2')).Add_Click({ Start-CouchlightProcess @('pair') })
-        $menu.Items.Add((T 'open_sunshine_admin_page')).Add_Click({ Start-CouchlightProcess @('admin') })
+        $open.Add_Click({ Start-ProfileProcess @('ui') })
+        $menu.Items.Add((T 'pair_a_device_2')).Add_Click({ Start-ProfileProcess @('pair') })
+        $menu.Items.Add((T 'open_sunshine_admin_page')).Add_Click({ Start-ProfileProcess @('admin') })
         # Language: globe picture plus the word in all five languages, so anyone can find it.
         $lang = [Windows.Forms.ToolStripMenuItem]@{ Text = (Get-LanguageTooltip); Image = (New-GlobeImage 16) }
         $choice = Get-LanguageChoice
@@ -45,7 +43,7 @@ function New-TrayIcon {
         $menu.Items.Add((T 'stop_couchlight_2')).Add_Click({ New-Item -ItemType File -Path $stopFile -Force | Out-Null })
         $icon = [Windows.Forms.NotifyIcon]@{ Text = 'Couchlight'; ContextMenuStrip = $menu; Visible = $true }
         $icon.Icon = if (Test-Path $IconFile) { [Drawing.Icon]::new($IconFile) } else { [Drawing.SystemIcons]::Application }
-        $icon.Add_MouseDoubleClick({ Start-CouchlightProcess @('ui') })
+        $icon.Add_MouseDoubleClick({ Start-ProfileProcess @('ui') })
         $icon
     } catch { Write-Status "Tray icon unavailable: $($_.Exception.Message)"; $null }
 }
@@ -74,9 +72,7 @@ function Watch-Pairing {
         if ($script:PairPrompted.ContainsKey($p.id) -or $p.id -notmatch '^[0-9a-fA-F]{32}$') {continue}
         $script:PairPrompted[$p.id]=Get-Date
         Write-Status "Pairing request from $($p.name) ($($p.address))"
-        Start-Process (Get-PwshPath) -WindowStyle Hidden -ArgumentList @(
-            '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden',
-            '-File',"`"$($script:Entry)`"",'pair','-PairingId',$p.id,'-ProfileDir',"`"$homeDir`"")
+        Start-ProfileProcess @('pair', '-PairingId', $p.id)
     }
 }
 

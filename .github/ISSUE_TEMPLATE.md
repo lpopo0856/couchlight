@@ -3,6 +3,7 @@
 ## Steps to reproduce
 
 ## Environment
+- Couchlight version, installed with the MSI or run from the ZIP, interface language
 - Windows build and PowerShell version
 - Sunshine, Moonlight and VDD versions
 - Number of physical monitors and target mode

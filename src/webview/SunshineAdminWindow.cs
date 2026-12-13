@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Built-in window for Sunshine's admin page (https://localhost:47990).
 // Signs in with the saved Basic credentials, trusts only Sunshine's own certificate,
 // and sends every other address to the default browser. Needs the WebView2 SDK DLLs.

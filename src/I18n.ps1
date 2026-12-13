@@ -1,4 +1,5 @@
-﻿# Languages for everything a user sees. Strings live in lang\<code>.json; English fills in any missing key.
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Languages for everything a user sees. Strings live in lang\<code>.json; English fills in any missing key.
 # The choice ('auto' follows Windows) is stored per user in the profile folder as language.txt.
 $script:Languages = [ordered]@{ 'en' = 'English'; 'zh-TW' = '繁體中文'; 'zh-CN' = '简体中文'; 'ja' = '日本語'; 'ko' = '한국어' }
 $script:LangDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'lang'

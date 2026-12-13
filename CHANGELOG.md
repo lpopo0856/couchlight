@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — preview
+
+- **License changed to GPL-3.0-or-later** (from MIT), the same family as Sunshine and Moonlight. You may use, modify and redistribute Couchlight; redistributed modified versions must stay open source under the same license. Releases up to 0.6.1 remain available under the MIT License.
+- **Windows installer (MSI).** Download one file, open it, done: installs for your Windows account only (no administrator rights) into `%LOCALAPPDATA%\Programs\Couchlight`, with PowerShell 7 included, a Start-menu entry, a desktop shortcut and an entry in *Settings → Apps*. Install a newer MSI to update; uninstall from *Settings → Apps*. Settings stay in `%LOCALAPPDATA%\Couchlight`.
+- The installer closes Couchlight before it changes files, starts the watcher again afterwards if Couchlight starts with Windows, and removes the start-with-Windows shortcut on uninstall.
+- New `Couchlight.exe` launcher: no console window flashes when Couchlight, the watcher, the PIN window or the admin page starts.
+- Installer artwork drawn from the Couchlight icon: the mint TV on its couch.
+- An installed copy takes over start-with-Windows and desktop shortcuts made by a ZIP copy.
+- New `shutdown` and `resume` commands (used by the installer).
+- The ZIP and `Couchlight.cmd` remain for running from a folder.
+
 ## 0.6.1 — preview
 
 - Fixed: the 0.6.0 package left out the translation files (`lang/*.json`), so the interface showed internal names instead of text. Use 0.6.1 instead of 0.6.0.

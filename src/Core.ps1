@@ -1,4 +1,5 @@
-﻿# Pure functions shared by the wizard, watcher, UI and tests.
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Pure functions shared by the wizard, watcher, UI and tests.
 $script:ManagedKeys = @(
     'output_name', 'dd_configuration_option', 'dd_resolution_option', 'dd_manual_resolution',
     'dd_refresh_rate_option', 'dd_manual_refresh_rate', 'dd_config_revert_on_disconnect',

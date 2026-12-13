@@ -31,6 +31,9 @@ known_hosts*
 pi_known_hosts*
 work/
 outputs/
+out/
+*.msi
+*.wixpdb
 PC-backup/
 LivingRoom/
 .vscode/

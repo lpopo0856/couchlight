@@ -1,4 +1,5 @@
-﻿#requires -Version 7.4
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+#requires -Version 7.4
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . "$root\src\Core.ps1"
@@ -7,7 +8,7 @@ function Check($condition,$description) {
     if (!$condition) {throw "FAIL: $description"}
     $script:checks++
 }
-foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter *.ps1 -Recurse) {
+foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter *.ps1 -Recurse | Where-Object { $_.FullName -notlike (Join-Path $root 'out\*') }) {
     $errors=$null
     [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errors)
     Check (!$errors) "Parse $($file.Name): $($errors | Select-Object -First 1)"
@@ -181,4 +182,24 @@ if ($IsWindows) {
         if ($tmp -like '*bridge-test-*' -and (Test-Path $tmp)) {Remove-Item -LiteralPath $tmp -Recurse -Force}
     }
 }
+# MSI sources: the package definition parses, the launcher compiles with the C# compiler in Windows,
+# and shortcuts made by an installed copy start Couchlight.exe.
+[xml]$wxs = Get-Content (Join-Path $root 'installer\Couchlight.wxs') -Raw
+Check ($wxs.Wix.Package.Scope -eq 'perUser') 'MSI installs per user'
+Check (@($wxs.Wix.Package.CustomAction.ExeCommand) -match 'shutdown' -and @($wxs.Wix.Package.CustomAction.ExeCommand) -match 'resume') 'MSI stops and resumes Couchlight'
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if (Test-Path $csc) {
+    $exe = Join-Path ([IO.Path]::GetTempPath()) "couchlight-launcher-$PID.exe"
+    $null = & $csc /nologo /target:winexe /reference:System.Windows.Forms.dll "/out:$exe" (Join-Path $root 'installer\Launcher.cs')
+    Check ($LASTEXITCODE -eq 0 -and (Test-Path $exe)) 'Launcher compiles'
+    Remove-Item $exe -ErrorAction SilentlyContinue
+}
+$saved = $script:Launcher; $lnk = Join-Path ([IO.Path]::GetTempPath()) "couchlight-test-$PID.lnk"
+try {
+    $script:Launcher = Join-Path $env:WINDIR 'notepad.exe'   # any existing file stands in for Couchlight.exe
+    New-BridgeShortcut $lnk 'run'
+    $made = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+    Check ($made.TargetPath -eq $script:Launcher -and $made.Arguments -eq 'run') 'Installed copy makes Couchlight.exe shortcuts'
+    Check (Test-OwnShortcut $lnk) 'Installed copy recognises its shortcuts'
+} finally { $script:Launcher = $saved; Remove-Item $lnk -ErrorAction SilentlyContinue }
 "PASS: $script:checks offline checks"

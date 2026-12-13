@@ -1,19 +1,19 @@
 # Couchlight
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [设置细节（英文）](docs/SETUP.md) · [测试清单（英文）](docs/TESTING.md) · [MIT 许可](LICENSE)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [设置细节（英文）](docs/SETUP.md) · [测试清单（英文）](docs/TESTING.md) · [GPL-3.0 许可](LICENSE)
 
 **电脑照常用，游戏在电视上玩。** 这个 Windows 小工具配合 Sunshine、Moonlight 和虚拟显示器，把 Steam 大屏幕模式和游戏送到电视，桌面留在原来的显示器上；串流时由 Sunshine 把电脑的声音送到电视。
 
-当前为 **v0.6.1 预览版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免费，缺少时会协助安装）。树莓派只是其中一种 Moonlight 客户端。
+当前为 **v0.7.0 预览版**。需要 Windows 11 x64、Steam、Sunshine；PowerShell 7 已内置。树莓派只是其中一种 Moonlight 客户端。
 
 ## 开始使用
 
 1. 安装 [Sunshine](https://github.com/SunshineStream/Sunshine)，确认 [Moonlight](https://moonlight-stream.org/) 普通串流正常。
 2. 安装**一个**支持 EDID 的虚拟显示器，例如已签名的 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)，然后重启 Sunshine。
-3. 下载并解压到会长期保留的文件夹，例如 `文档\Couchlight`。
-4. 双击 **`Couchlight.cmd`**。如果没有 PowerShell 7，它会询问是否用 winget 安装。
+3. 从[最新版本](https://github.com/lpopo0856/couchlight/releases)下载 **`Couchlight-v0.7.0-preview.msi`** 并打开。只为你的 Windows 账户安装（不需要管理员权限），所需的一切都已内置。安装包还没有代码签名，Windows 可能显示“Windows 已保护你的电脑”：点击 **更多信息** → **仍要运行**。
+4. 保持勾选 **Launch Couchlight**，点击 **Finish**。之后可以从开始菜单、桌面快捷方式或时钟旁的图标打开 Couchlight。
 5. 点击 **设置…**，确认自动选好的虚拟显示器和分辨率，点击 **保存**。程序会询问是否写入 Sunshine（会先备份原设置，需要管理员权限），以及是否在登录时自动启动。
-6. 点击 **创建桌面快捷方式**，之后从桌面打开控制面板。
+6. 更新时直接安装新版 MSI；卸载请到 **设置 → 应用**。你的设置保留在 `%LOCALAPPDATA%\Couchlight`。
 
 用 Moonlight 连接并打开 Steam 大屏幕模式。控制面板会显示当前状态、用通俗的话说明遇到的问题，卡住时可以点击 **救援恢复**。
 
@@ -55,7 +55,7 @@ pwsh -NoProfile -File .\Couchlight.ps1 install      # 登录时自动启动
 pwsh -NoProfile -File .\Couchlight.ps1 status
 ```
 
-如果下载 ZIP 后直接运行脚本，Windows 可能以“未经数字签名”拒绝运行。请在项目文件夹中运行一次 `Get-ChildItem -Recurse | Unblock-File`，或改用 `.cmd` 启动文件，它已处理这个问题。所有命令见[设置细节](docs/SETUP.md)。
+安装版位于 `%LOCALAPPDATA%\Programs\Couchlight`，内置自己的 PowerShell：在该文件夹中运行 `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <命令>`。发布页上的 ZIP 是给想从文件夹直接运行的人：解压后双击 `Couchlight.cmd`（需要 PowerShell 7.4 以上）。如果 Windows 以“未经数字签名”拒绝运行，请在该文件夹中运行一次 `Get-ChildItem -Recurse | Unblock-File`。所有命令见[设置细节](docs/SETUP.md)。
 
 ## 限制
 
@@ -64,4 +64,10 @@ pwsh -NoProfile -File .\Couchlight.ps1 status
 - 串流时电脑的声音会全部送到电视，断开前电脑扬声器不会发声。按程序分流音频的功能已在 0.3.0 移除。
 - 在树莓派 5 + Windows 11 实机开发。其他硬件需要[你的测试反馈](docs/TESTING.md)。
 
-本项目使用 [MIT 许可](LICENSE)。驱动、Steam、Sunshine 和 Moonlight 由各自的许可条款管理。
+## 项目
+
+[参与贡献](CONTRIBUTING.md) · [安全](SECURITY.md) · [第三方组件](THIRD_PARTY.md) · [更新日志](CHANGELOG.md)（英文）
+
+独立社区项目，与各厂商无关。
+
+本项目自 0.7.0 起采用 [GNU 通用公共许可证第 3 版或更新版本（GPL-3.0-or-later）](LICENSE)：可以自由使用、修改和分发，但分发修改版时必须同样开放源代码并使用相同许可；本软件不提供任何担保。0.6.1 及以前的版本以 MIT 许可发布。驱动、Steam、Sunshine 和 Moonlight 由各自的许可条款管理。

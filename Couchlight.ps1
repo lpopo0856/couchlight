@@ -1,8 +1,9 @@
-﻿#requires -Version 7.4
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+#requires -Version 7.4
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients','pair','admin')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients','pair','admin','shutdown','resume')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -62,7 +63,7 @@ if ($Action -eq 'pair') { . "$PSScriptRoot\src\App.ps1"; Show-PairPrompt $Pairin
 # Sunshine's admin page in Couchlight's window (from the tray icon).
 if ($Action -eq 'admin') { . "$PSScriptRoot\src\App.ps1"; Open-SunshineAdmin -Standalone; return }
 
-if ($Action -eq 'ui') { Update-LegacyShortcuts; . "$PSScriptRoot\src\App.ps1"; Show-BridgeApp; return }
+if ($Action -eq 'ui') { Update-LegacyShortcuts; Update-ZipShortcuts; . "$PSScriptRoot\src\App.ps1"; Show-BridgeApp; return }
 
 if ($Action -eq 'inspect') {
     $devices = @(Get-Devices $SunshineLog)
@@ -109,6 +110,14 @@ if ($Action -eq 'status') {
 }
 
 if ($Action -eq 'stop') { Stop-Bridge; return }
+
+# Used by the MSI: close Couchlight before files change, then start the watcher again if it starts with Windows.
+if ($Action -eq 'shutdown') { Stop-CouchlightProcesses; return }
+if ($Action -eq 'resume') {
+    Update-ZipShortcuts
+    if ((Read-Profile) -and (Test-OwnShortcut $LinkFile)) { [void](Start-BridgeBackground) }
+    return
+}
 
 # Start or stop Sunshine, or choose whether it starts with Windows (SunshineService, administrator).
 if ($Action -in 'sunshine-start', 'sunshine-stop', 'sunshine-autostart-on', 'sunshine-autostart-off') {

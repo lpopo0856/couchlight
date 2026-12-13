@@ -9,7 +9,7 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,19 +33,30 @@ jobs:
               if ($inside) { $notes += $line }
           }
           if (!($notes -join '').Trim()) { throw "CHANGELOG.md has no '## $number' section" }
-          $notes += '', 'Download the ZIP below, extract it to a folder you keep, and double-click `Couchlight.cmd`. Verify the download with `SHA256SUMS.txt`.'
+          $notes += '', '**Install:** download `Couchlight-v' + $version + '.msi` below and open it (no administrator rights needed; PowerShell 7 is included). Windows may show "Windows protected your PC" because the installer is not code-signed yet: click *More info* → *Run anyway*.', '', 'The ZIP is for running from a folder or the command line. Verify downloads with `SHA256SUMS.txt`.'
           Set-Content release-notes.md ($notes -join "`n").Trim() -Encoding utf8
           "VERSION=$version" >> $env:GITHUB_ENV
 
-      - name: Build ZIP and checksum
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          wix extension add --global WixToolset.UI.wixext/6.0.2 WixToolset.Util.wixext/6.0.2
+          ./installer/Build-Msi.ps1 -OutDir dist
+          "MSI=dist/Couchlight-v$env:VERSION.msi" >> $env:GITHUB_ENV
+
+      - name: Build ZIP and checksums
         shell: pwsh
         run: |
           $zip = "Couchlight-v$env:VERSION.zip"
           git archive --format=zip --prefix=Couchlight/ -o $zip HEAD
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          [IO.File]::WriteAllText("$PWD/SHA256SUMS.txt", "$hash  $zip`n")  # LF, so sha256sum -c works on Linux and macOS
+          Copy-Item $env:MSI .
+          $lines = foreach ($f in (Split-Path $env:MSI -Leaf), $zip) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $f" }
+          [IO.File]::WriteAllText("$PWD/SHA256SUMS.txt", ($lines -join "`n") + "`n")  # LF, so sha256sum -c works on Linux and macOS
           Get-Content SHA256SUMS.txt
           "ZIP=$zip" >> $env:GITHUB_ENV
+          "MSIFILE=$(Split-Path $env:MSI -Leaf)" >> $env:GITHUB_ENV
 
       - name: Create GitHub release
         shell: pwsh
@@ -54,4 +65,4 @@ jobs:
         run: |
           $flags = @()
           if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME $env:ZIP SHA256SUMS.txt --title "Couchlight $env:GITHUB_REF_NAME" --notes-file release-notes.md @flags
+          gh release create $env:GITHUB_REF_NAME $env:MSIFILE $env:ZIP SHA256SUMS.txt --title "Couchlight $env:GITHUB_REF_NAME" --notes-file release-notes.md @flags

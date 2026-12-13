@@ -1,19 +1,19 @@
 # Couchlight
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [설정 상세(영어)](docs/SETUP.md) · [테스트 목록(영어)](docs/TESTING.md) · [MIT 라이선스](LICENSE)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [설정 상세(영어)](docs/SETUP.md) · [테스트 목록(영어)](docs/TESTING.md) · [GPL-3.0 라이선스](LICENSE)
 
 **PC는 평소처럼 쓰면서 Steam 게임은 TV에서.** 이 Windows 도구는 Sunshine, Moonlight, 가상 디스플레이와 함께 Steam Big Picture와 게임을 TV로 보내고, 바탕 화면은 원래 모니터에 그대로 둡니다. 스트리밍 중에는 Sunshine이 PC 소리를 TV로 보냅니다.
 
-현재 **v0.6.1 미리 보기**입니다. Windows 11 x64, Steam, Sunshine, PowerShell 7.4 이상(무료, 없으면 설치를 안내합니다)이 필요합니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
+현재 **v0.7.0 미리 보기**입니다. Windows 11 x64, Steam, Sunshine이 필요하며 PowerShell 7은 포함되어 있습니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
 
 ## 시작하기
 
 1. [Sunshine](https://github.com/SunshineStream/Sunshine)을 설치하고 [Moonlight](https://moonlight-stream.org/)로 일반 스트리밍이 되는지 확인합니다.
 2. EDID를 지원하는 가상 모니터를 **하나만** 설치합니다(예: 서명된 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)). 그런 다음 Sunshine을 다시 시작합니다.
-3. 이 프로젝트를 내려받아 계속 보관할 폴더(예: `문서\Couchlight`)에 압축을 풉니다.
-4. **`Couchlight.cmd`**를 두 번 클릭합니다. PowerShell 7이 없으면 winget으로 설치할지 묻습니다.
+3. [최신 릴리스](https://github.com/lpopo0856/couchlight/releases)에서 **`Couchlight-v0.7.0-preview.msi`**를 내려받아 엽니다. 내 Windows 계정에만 설치되며(관리자 권한 불필요) 필요한 것이 모두 들어 있습니다. 설치 파일에 아직 코드 서명이 없어 "Windows의 PC 보호"가 표시될 수 있습니다. **추가 정보** → **실행**을 누르세요.
+4. **Launch Couchlight**를 선택한 채로 **Finish**를 누릅니다. 다음부터는 시작 메뉴, 바탕 화면 바로 가기 또는 시계 옆 아이콘으로 열 수 있습니다.
 5. **설정…**을 누르고 자동으로 선택된 가상 디스플레이와 해상도를 확인한 뒤 **저장**을 누릅니다. Sunshine에 설정을 적용할지(원래 설정을 먼저 백업, 관리자 권한 필요), 로그인 시 자동으로 시작할지 묻습니다.
-6. **바탕 화면 바로 가기**를 누르면 다음부터 바탕 화면에서 제어판을 열 수 있습니다.
+6. 업데이트는 새 MSI를 그대로 설치하면 되고, 제거는 **설정 → 앱**에서 합니다. 설정은 `%LOCALAPPDATA%\Couchlight`에 남습니다.
 
 Moonlight로 연결하고 Steam Big Picture를 엽니다. 제어판에는 현재 상태와 문제가 알기 쉽게 표시되며, 문제가 생기면 **복구** 버튼을 쓸 수 있습니다.
 
@@ -55,7 +55,7 @@ pwsh -NoProfile -File .\Couchlight.ps1 install      # 로그인 시 자동 시�
 pwsh -NoProfile -File .\Couchlight.ps1 status
 ```
 
-ZIP을 내려받아 스크립트를 직접 실행하면 Windows가 "디지털 서명되지 않음"으로 거부할 수 있습니다. 프로젝트 폴더에서 `Get-ChildItem -Recurse | Unblock-File`을 한 번 실행하거나, 이 문제를 처리하는 `.cmd` 실행 파일을 사용하세요. 모든 명령은 [설정 상세](docs/SETUP.md)에 있습니다.
+설치된 버전은 `%LOCALAPPDATA%\Programs\Couchlight`에 있으며 자체 PowerShell이 들어 있습니다. 그 폴더에서 `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <명령>`을 실행하세요. 릴리스 페이지의 ZIP은 폴더에서 바로 실행하려는 사람을 위한 것입니다. 압축을 풀고 `Couchlight.cmd`를 두 번 클릭하세요(PowerShell 7.4 이상 필요). Windows가 "디지털 서명되지 않음"으로 거부하면 그 폴더에서 `Get-ChildItem -Recurse | Unblock-File`을 한 번 실행하세요. 모든 명령은 [설정 상세](docs/SETUP.md)에 있습니다.
 
 ## 제한 사항
 
@@ -64,4 +64,10 @@ ZIP을 내려받아 스크립트를 직접 실행하면 Windows가 "디지털 �
 - 스트리밍 중에는 PC의 모든 소리가 TV로 가고, 연결을 끊기 전까지 PC 스피커는 소리가 나지 않습니다. 앱별 오디오 분배는 0.3.0에서 제거했습니다.
 - Raspberry Pi 5 + Windows 11 환경에서 개발했습니다. 다른 하드웨어는 [테스트 보고](docs/TESTING.md)가 필요합니다.
 
-이 프로젝트는 [MIT 라이선스](LICENSE)를 따릅니다. 드라이버, Steam, Sunshine, Moonlight는 각자의 라이선스를 따릅니다.
+## 프로젝트
+
+[기여 안내](CONTRIBUTING.md) · [보안](SECURITY.md) · [서드파티](THIRD_PARTY.md) · [변경 기록](CHANGELOG.md)(영어)
+
+독립 커뮤니티 프로젝트이며 각 공급업체와 관련이 없습니다.
+
+이 프로젝트는 0.7.0부터 [GNU 일반 공중 사용 허가서 버전 3 또는 이후 버전(GPL-3.0-or-later)](LICENSE)을 따릅니다. 자유롭게 사용, 수정, 배포할 수 있지만 수정본을 배포할 때는 같은 라이선스로 소스 코드를 공개해야 합니다. 이 소프트웨어는 어떠한 보증도 하지 않습니다. 0.6.1까지의 버전은 MIT 라이선스로 배포되었습니다. 드라이버, Steam, Sunshine, Moonlight는 각자의 라이선스를 따릅니다.

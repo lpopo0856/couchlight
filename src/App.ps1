@@ -1,4 +1,5 @@
-﻿# Control panel and setup wizard. Started with: Couchlight.ps1 ui
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Control panel and setup wizard. Started with: Couchlight.ps1 ui
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Path "$PSScriptRoot\DesktopTools.cs"
 

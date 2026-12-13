@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal client for Sunshine's local admin API (https://localhost:47990).
 // Trusts only Sunshine's own certificate (config\credentials\cacert.pem), never other certificates.
 using System;

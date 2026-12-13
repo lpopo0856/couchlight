@@ -1,10 +1,10 @@
 # Couchlight
 
-[繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [MIT](LICENSE)
+[繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [GPL-3.0](LICENSE)
 
 **Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and Sunshine sends the PC's audio to the TV while you stream.
 
-**v0.6.1 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
+**v0.7.0 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7 included
 
 ```text
 Windows gaming PC
@@ -20,10 +20,10 @@ Windows gaming PC
 
 1. Install [Sunshine](https://github.com/SunshineStream/Sunshine), pair a [Moonlight client](https://moonlight-stream.org/) and confirm ordinary streaming works.
 2. Install **one** EDID-capable virtual monitor, such as the signed [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), then restart Sunshine.
-3. Download and extract this project to a folder you keep (for example `Documents\Couchlight`).
-4. Double-click **`Couchlight.cmd`**. If PowerShell 7 is missing it offers to install it with winget.
+3. Download **`Couchlight-v0.7.0-preview.msi`** from the [latest release](https://github.com/lpopo0856/couchlight/releases) and open it. It installs for your Windows account only (no administrator rights) and includes everything it needs. The installer is not code-signed yet, so Windows may say "Windows protected your PC": click **More info** → **Run anyway**.
+4. Leave **Launch Couchlight** ticked and click **Finish**. Next time, open Couchlight from the Start menu, the desktop shortcut or the icon next to the clock.
 5. Click **Setup…**, check the suggested virtual display and resolution, and click **Save**. The app offers to write the settings into Sunshine (backed up first, administrator approval required) and to start automatically at sign-in.
-6. Click **Desktop shortcut** so you can open the control panel from your desktop next time.
+6. To update, install the newer MSI over it; to remove, use **Settings → Apps**. Your settings stay in `%LOCALAPPDATA%\Couchlight`.
 
 Connect from Moonlight and open Steam Big Picture. The control panel shows what is happening, any problem in plain words, and a **Recover** button if something gets stuck.
 
@@ -65,7 +65,7 @@ pwsh -NoProfile -File .\Couchlight.ps1 install      # start at sign-in
 pwsh -NoProfile -File .\Couchlight.ps1 status
 ```
 
-If you downloaded the ZIP and run scripts directly, Windows may refuse them as "not digitally signed". Run `Get-ChildItem -Recurse | Unblock-File` in the project folder once, or use the `.cmd` launcher, which handles this. See the [setup guide](docs/SETUP.md) for every command.
+Installed copies live in `%LOCALAPPDATA%\Programs\Couchlight` with their own PowerShell: in that folder run `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <command>`. The ZIP on the release page is for running from a folder instead: extract it and double-click `Couchlight.cmd` (needs PowerShell 7.4+). If Windows refuses the scripts as "not digitally signed", run `Get-ChildItem -Recurse | Unblock-File` in that folder once. See the [setup guide](docs/SETUP.md) for every command.
 
 ## Know the limits
 
@@ -78,4 +78,6 @@ If you downloaded the ZIP and run scripts directly, Windows may refuse them as "
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party references](THIRD_PARTY.md) · [Changelog](CHANGELOG.md)
 
-Independent community project. No vendor affiliation. Licensed under the [MIT License](LICENSE).
+Independent community project. No vendor affiliation.
+
+Copyright © 2026 Couchlight contributors. Couchlight is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY. Versions up to 0.6.1 were released under the MIT License.

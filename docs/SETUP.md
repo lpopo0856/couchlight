@@ -1,10 +1,10 @@
 # Operator guide
 
-Most people only need the control panel (`Couchlight.cmd`). This page explains what it does underneath, for troubleshooting and for command-line use.
+Most people only need the control panel (installed with the MSI, opened from the Start menu or the tray icon). This page explains what it does underneath, for troubleshooting and for command-line use.
 
 ## Before connecting
 
-Use a normal Windows 11 x64 desktop session with Steam installed. PowerShell 7.4 or later must be installed; the `.cmd` launcher offers `winget install Microsoft.PowerShell` when it is missing. Use a fixed folder that other users cannot modify. Do not run two copies of the watcher.
+Use a normal Windows 11 x64 desktop session with Steam installed. The MSI includes PowerShell 7 and installs into `%LOCALAPPDATA%\Programs\Couchlight`, which only your account can modify. The ZIP needs PowerShell 7.4 or later (`Couchlight.cmd` offers `winget install Microsoft.PowerShell` when it is missing); keep it in a fixed folder that other users cannot modify. Do not run two copies of the watcher.
 
 1. Confirm a working Sunshine / Moonlight pair. Install a signed virtual display driver separately and verify its signature, publisher and release hash. Enable a single virtual display whose EDID differs from every other display, and confirm the desired resolution and refresh rate are supported.
 2. In Windows Display settings disconnect just the virtual display, leaving the driver installed. Restart Sunshine and confirm its log lists the virtual display even while inactive. If it is absent, stop here. Never select a physical monitor as a substitute.
@@ -33,7 +33,11 @@ The watcher writes the current problem, if any, to `health.txt`; the UI shows it
 
 ## Commands
 
-Run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. If Windows blocks the downloaded scripts, run `Get-ChildItem -Recurse | Unblock-File` once in the project folder.
+In the Couchlight folder run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. In an MSI install (`%LOCALAPPDATA%\Programs\Couchlight`) use the bundled PowerShell: `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 COMMAND`. `Couchlight.exe COMMAND` runs a command without a console window, so it shows no output; shortcuts and the installer use it. If Windows blocks scripts from the ZIP, run `Get-ChildItem -Recurse | Unblock-File` once in that folder.
+
+### Installer
+
+The MSI (`installer/Build-Msi.ps1`, WiX Toolset) installs per user into `%LOCALAPPDATA%\Programs\Couchlight` with PowerShell 7 (official ZIP, hash-pinned and signature-checked at build time), `Couchlight.exe`, a Start-menu shortcut and a desktop shortcut (`msiexec /i Couchlight-….msi DESKTOPSHORTCUT=0` skips it). Before replacing or removing files it closes Couchlight (`Couchlight.exe shutdown`); after an install or upgrade it restarts the watcher if Couchlight starts with Windows (`resume`). Uninstalling also removes Couchlight's own start-with-Windows shortcut and keeps `%LOCALAPPDATA%\Couchlight`. When an installed copy opens, it repoints start-with-Windows and desktop shortcuts made by a ZIP copy to `Couchlight.exe`.
 
 | Command | Effect |
 |---|---|
@@ -53,14 +57,21 @@ Run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. If Windows blocks the down
 | install | Start the watcher at sign-in |
 | restore | Stop and restore the display layout if needed |
 | uninstall | Restore and remove the sign-in shortcut |
+| sunshine-password-reset | Set Sunshine's admin login to `couchlight` with a new random password, save it encrypted, restart Sunshine (administrator) |
+| sunshine-trust | Copy Sunshine's certificate so Couchlight can trust its admin page (administrator) |
+| clients | List paired Moonlight devices |
+| pair | Open the PIN window (`-PairingId` selects a pending request) |
+| admin | Open Sunshine's admin page in Couchlight's window |
+| shutdown | Close every Couchlight window and the watcher of this copy (used by the installer) |
+| resume | Start the watcher if Couchlight starts with Windows (used by the installer) |
 
 Session detection depends on Sunshine's English `CLIENT CONNECTED` / `CLIENT DISCONNECTED` log lines and assumes one stream at a time. Keep Sunshine logging enabled. The watcher polls about every 1.5 seconds.
 
 ## Rollback
 
-Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). Run `uninstall` (or turn off start at sign-in) before moving the folder. Use **Restore original Sunshine settings** (`unapply`). Disable the extra display in Windows if needed. This tool never removes drivers.
+Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). With the ZIP, run `uninstall` (or turn off start at sign-in) before moving the folder; an MSI install is removed from *Settings → Apps*. Use **Restore original Sunshine settings** (`unapply`). Disable the extra display in Windows if needed. This tool never removes drivers.
 
-If the watcher cannot run, remove the Couchlight shortcut from `shell:startup` Never upload your settings or logs.
+If the watcher cannot run, remove the Couchlight shortcut from `shell:startup`. Never upload your settings or logs.
 
 ## Sunshine admin account and pairing
 
@@ -74,6 +85,10 @@ Couchlight keeps the password encrypted for your Windows account. The same dialo
 To pair Moonlight, pick this PC in Moonlight. While Couchlight runs, its PIN window opens by itself with that device selected; type the 4-digit PIN Moonlight shows and click **Pair**. You can also open it with **Pair a device…** in the panel or from the tray icon. The same window lists paired devices and can unpair them.
 
 **Open admin page** shows Sunshine's web page in Couchlight's own window and signs in for you. The first time, Couchlight asks to download Microsoft's WebView2 SDK (about 10 MB) from nuget.org and checks its hash and signature. If you decline, the page opens in your browser with the password on the clipboard.
+
+## Language
+
+The interface is in English, 繁體中文, 简体中文, 日本語 or 한국어. By default it follows the Windows display language: Traditional Chinese for Taiwan, Hong Kong and Macao, Simplified Chinese for other Chinese locales, English for languages it does not have. The globe button at the top right of the control panel, or the globe item in the tray menu, picks another language or *Automatic*; the choice is saved in `language.txt` in the profile folder and every open Couchlight window switches. Strings are in `lang/<code>.json`, with English filling any gap. Windows message-box buttons (OK, Cancel, Yes, No), the command line and `events.log` stay in the Windows language or English.
 
 ## Video codec
 

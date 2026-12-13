@@ -1,4 +1,5 @@
 @echo off
+rem SPDX-License-Identifier: GPL-3.0-or-later
 rem Double-click to open Couchlight. Finds PowerShell 7.4+ and starts the control panel.
 setlocal
 set "PS="
