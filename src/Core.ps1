@@ -2,7 +2,7 @@
 $script:ManagedKeys = @(
     'output_name', 'dd_configuration_option', 'dd_resolution_option', 'dd_manual_resolution',
     'dd_refresh_rate_option', 'dd_manual_refresh_rate', 'dd_config_revert_on_disconnect',
-    'dd_config_revert_delay', 'audio_sink'
+    'dd_config_revert_delay', 'audio_sink', 'origin_web_ui_allowed'
 )
 # Folders under steamapps\common that ship with Steam or are not games.
 $script:DefaultExcludes = @('wallpaper_engine', 'SteamVR', 'Steamworks Shared', 'Steam Controller Configs')
@@ -111,6 +111,22 @@ function Get-SunshineLines($Config) {
     'dd_config_revert_delay = 1500'
     # Sunshine moves all host audio to this sink while streaming and switches back afterwards.
     if ($Config.sink) { "audio_sink = $($Config.sink)" }
+    # Couchlight manages the admin password, so keep Sunshine's admin page on this PC only.
+    'origin_web_ui_allowed = pc'
+}
+
+# Random password for Sunshine's admin page: letters and digits only, so it is safe on any command line.
+function New-SunshinePassword([int]$Length = 32) {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+    -join (1..$Length | ForEach-Object { $alphabet[[Security.Cryptography.RandomNumberGenerator]::GetInt32($alphabet.Length)] })
+}
+
+# Sunshine accepts a pending pairing only with its 32-hex id, a 4-digit PIN and a 1-128 byte name.
+function Test-PairingInput([string]$PairingId, [string]$Pin, [string]$Name) {
+    if ($PairingId -notmatch '^[0-9a-fA-F]{32}$') { throw 'Invalid pairing request id' }
+    if ($Pin -notmatch '^[0-9]{4}$') { throw 'The PIN has 4 digits' }
+    $bytes = [Text.Encoding]::UTF8.GetByteCount($Name)
+    if ($bytes -lt 1 -or $bytes -gt 128) { throw 'Device name must be 1-128 bytes' }
 }
 
 # What each control-panel Sunshine action does to SunshineService. All of them need administrator approval.

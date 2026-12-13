@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -94,6 +94,7 @@ if ($Action -eq 'status') {
     $svc = Get-Service SunshineService -ErrorAction SilentlyContinue
     if ($svc) { "Sunshine: $($svc.Status), starts with Windows: $($svc.StartType -eq 'Automatic')" }
     if (Test-Path $profileFile) { "Sunshine settings: $(Get-ApplyState (Read-Profile))" }
+    "Sunshine password saved: $(Test-Path $credFile)"
     if (Test-Path $healthFile) { "Problem: $(Get-Content $healthFile -Raw)" }
     if (Test-Path $eventsFile) { Get-Content $eventsFile -Tail 8 }
     return
@@ -102,7 +103,7 @@ if ($Action -eq 'status') {
 if ($Action -eq 'stop') { Stop-Bridge; return }
 
 # Start or stop Sunshine, or choose whether it starts with Windows (SunshineService, administrator).
-if ($Action -like 'sunshine-*') {
+if ($Action -in 'sunshine-start', 'sunshine-stop', 'sunshine-autostart-on', 'sunshine-autostart-off') {
     $change = Get-SunshineServiceChange $Action
     if (!(Get-Service SunshineService -ErrorAction SilentlyContinue)) { throw 'SunshineService not found. Is Sunshine installed as a service?' }
     if (!(Test-Admin)) { Invoke-Elevated $Action; return }
@@ -132,6 +133,41 @@ if ($Action -eq 'unapply') {
 $cfg = Read-Profile
 if (!$cfg) { throw 'Run setup first.' }
 if ($Action -eq 'preview') { Get-SunshineLines $cfg; return }
+
+# New random admin password for Sunshine (user 'couchlight'), saved for this Windows user only.
+# Also pins Sunshine's public certificate and writes Couchlight's Sunshine settings, then restarts Sunshine once.
+if ($Action -eq 'sunshine-password-reset') {
+    if (!(Test-Admin)) { Invoke-Elevated $Action; 'Sunshine password reset and Sunshine restarted.'; return }
+    try {
+        $exe = Get-SunshineExe $cfg.log
+        $password = New-SunshinePassword
+        $p = Start-Process $exe -ArgumentList '--creds', $SunshineUser, $password -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "sunshine.exe --creds failed (exit code $($p.ExitCode))" }
+        $state = Get-Content -LiteralPath (Join-Path (Split-Path $cfg.log -Parent) 'sunshine_state.json') -Raw | ConvertFrom-Json
+        if ($state.username -ne $SunshineUser) { throw 'Sunshine did not store the new username.' }
+        Copy-Item -LiteralPath (Get-SunshineCert $cfg.log) -Destination $pinFile -Force
+        Save-SunshineCredential $SunshineUser $password
+        $conf = Get-SunshineConf $cfg.log
+        $current = Get-Content -LiteralPath $conf
+        if (!(Test-Path $originalConf)) { $current | Set-Content -LiteralPath $originalConf }
+        Write-SunshineConf $conf (Merge-SunshineConfig $current (Get-SunshineLines $cfg))
+        Remove-Item "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue
+    } catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; throw }
+    return
+}
+
+# Pins Sunshine's public certificate after the user typed their existing password into the panel.
+if ($Action -eq 'sunshine-trust') {
+    if (!(Test-Admin)) { Invoke-Elevated $Action; return }
+    try { Copy-Item -LiteralPath (Get-SunshineCert $cfg.log) -Destination $pinFile -Force; Remove-Item "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue }
+    catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; throw }
+    return
+}
+
+if ($Action -eq 'clients') {
+    Get-PairedClients | ForEach-Object { "$($_.name)  $($_.uuid)$(if ($_.enabled -eq $false) { '  (disabled)' })" }
+    return
+}
 
 if ($Action -eq 'apply') {
     $conf = Get-SunshineConf $cfg.log

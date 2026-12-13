@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — preview
+
+- **Sunshine admin account managed by Couchlight.** *Password…* in the Sunshine section resets Sunshine's admin login to user `couchlight` with a random 32-character password (`sunshine-password-reset`, administrator approval, restarts Sunshine), or saves the username and password you already use. The password is stored encrypted for your Windows account only (DPAPI, `sunshine-cred.bin`). The dialog can show and copy it, so you can always sign in to `https://localhost:47990` yourself.
+- **Pair Moonlight from the panel.** *Pair a device…* lists devices waiting to pair, takes the 4-digit PIN Moonlight shows, and lists and unpairs paired devices, through Sunshine's local API. You no longer need Sunshine's web page for pairing.
+- Couchlight talks to Sunshine's API only over `https://localhost:47990` and trusts only Sunshine's own certificate (a copy is saved as `sunshine-cert.pem`).
+- Couchlight now also writes `origin_web_ui_allowed = pc`: Sunshine's admin page opens only on this PC, not from other computers on your network. Streaming and pairing from Moonlight are not affected.
+- *Open admin page* opens Sunshine in your browser and puts the password on the clipboard. A built-in window that signs in by itself comes in a later preview.
+
 ## 0.3.4 — preview
 
 - Consistent names for the same actions. Both control-panel sections now show *Status* and *Start with Windows* and use the same buttons: *Start* / *Stop* and *Turn on / Turn off start with Windows*.

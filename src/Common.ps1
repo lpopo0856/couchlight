@@ -1,10 +1,12 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.3.4-preview'
+$script:BridgeVersion = '0.4.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
 $script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'Couchlight.lnk'
 $script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
+$script:SunshineUser = 'couchlight'
+$script:SunshineUrl = 'https://localhost:47990'
 
 function Initialize-BridgePaths([string]$Dir) {
     if (!$Dir) {
@@ -20,6 +22,9 @@ function Initialize-BridgePaths([string]$Dir) {
     $script:sessionFlag = Join-Path $Dir 'session.flag'
     $script:eventsFile = Join-Path $Dir 'events.log'
     $script:originalConf = Join-Path $Dir 'sunshine-original.conf'
+    # Sunshine admin password (DPAPI, this Windows user only) and a copy of Sunshine's public certificate to pin.
+    $script:credFile = Join-Path $Dir 'sunshine-cred.bin'
+    $script:pinFile = Join-Path $Dir 'sunshine-cert.pem'
     # One watcher per profile. The default profile keeps the original name; other folders (tests, -ProfileDir) get their own.
     $local = [Environment]::GetFolderPath('LocalApplicationData')
     $script:MutexName = if ($Dir -in (Join-Path $local 'Couchlight'), (Join-Path $local 'LivingRoomBridge')) { 'Local\Couchlight-v1' } else {
@@ -90,6 +95,43 @@ function Get-SteamPath([string]$Override) {
 }
 
 function Get-SunshineConf([string]$Log) { Join-Path (Split-Path $Log -Parent) 'sunshine.conf' }
+function Get-SunshineExe([string]$Log) { Join-Path (Split-Path (Split-Path $Log -Parent) -Parent) 'sunshine.exe' }
+function Get-SunshineCert([string]$Log) { Join-Path (Split-Path $Log -Parent) 'credentials\cacert.pem' }
+
+$script:CredEntropy = [Text.Encoding]::UTF8.GetBytes('Couchlight.Sunshine')
+function Save-SunshineCredential([string]$User, [string]$Password) {
+    [IO.Directory]::CreateDirectory($script:homeDir) | Out-Null
+    $plain = [Text.Encoding]::UTF8.GetBytes((@{ user = $User; password = $Password } | ConvertTo-Json -Compress))
+    $sealed = [Security.Cryptography.ProtectedData]::Protect($plain, $script:CredEntropy, 'CurrentUser')
+    [IO.File]::WriteAllBytes("$($script:credFile).tmp", $sealed)
+    [IO.File]::Move("$($script:credFile).tmp", $script:credFile, $true)
+}
+function Read-SunshineCredential {
+    if (!(Test-Path -LiteralPath $script:credFile)) { return $null }
+    $plain = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($script:credFile), $script:CredEntropy, 'CurrentUser')
+    [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+}
+
+# Calls Sunshine's local admin API with the saved password, trusting only the pinned Sunshine certificate.
+function Invoke-SunshineApi([string]$Method, [string]$Path, $Body, $Credential) {
+    if (!$Credential) { $Credential = Read-SunshineCredential }
+    if (!$Credential) { throw 'No Sunshine password saved. Reset it in the Sunshine section first.' }
+    if (!(Test-Path -LiteralPath $script:pinFile)) { throw 'Sunshine''s certificate is not trusted yet. Reset the password in the Sunshine section.' }
+    if (!('SunshineApi' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'SunshineApi.cs') }
+    $json = if ($null -ne $Body) { ConvertTo-Json -InputObject $Body -Compress } else { $null }
+    try { $r = [SunshineApi]::Send($Method, $script:SunshineUrl, $Path, $Credential.user, $Credential.password, $script:pinFile, $json) }
+    catch { throw "Could not reach Sunshine: $($_.Exception.InnerException.Message)" }
+    if ($r.Status -eq 401) { throw 'Sunshine rejected the saved username or password.' }
+    if ($r.Status -ge 400) { throw "Sunshine $Path failed ($($r.Status)): $($r.Body)" }
+    if ($r.Body) { $r.Body | ConvertFrom-Json } else { $null }
+}
+function Get-PairedClients { @((Invoke-SunshineApi GET '/api/clients/list').named_certs) }
+function Get-PendingPairings { @((Invoke-SunshineApi GET '/api/pin').pairings) }
+function Submit-PairingPin([string]$PairingId, [string]$Pin, [string]$Name) {
+    Test-PairingInput $PairingId $Pin $Name
+    [bool](Invoke-SunshineApi POST '/api/pin' @{ pairing_id = $PairingId; pin = $Pin; name = $Name }).status
+}
+function Remove-PairedClient([string]$Uuid) { [bool](Invoke-SunshineApi POST '/api/clients/unpair' @{ uuid = $Uuid }).status }
 
 function New-BridgeProfile {
     param($Device, [string]$Log, [string]$Steam, [int]$Width, [int]$Height, [decimal]$Hz,

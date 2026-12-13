@@ -69,6 +69,15 @@ foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @
 $v1=$cfg.Clone(); $v1.schema=1; $v1.audio=$true; $v1.Remove('excludes'); $v1.Remove('displaySafety')
 Test-Settings $v1; Check $true 'Accepts v0.1 profile'
 
+# Sunshine admin password and pairing input
+$pw=New-SunshinePassword
+Check ($pw.Length -eq 32 -and $pw -cmatch '^[A-Za-z2-9]+$' -and $pw -ne (New-SunshinePassword)) 'Random Sunshine password'
+Check ((Get-SunshineLines $cfg) -contains 'origin_web_ui_allowed = pc') 'Admin page limited to this PC'
+Test-PairingInput ('0123456789abcdef' * 2) '0420' 'Living room'; Check $true 'Valid pairing input'
+foreach ($bad in @(@('xyz','0420','TV'), @(('0' * 32),'42','TV'), @(('0' * 32),'0420',''))) {
+    $blocked=$false; try {Test-PairingInput @bad} catch {$blocked=$true}; Check $blocked "Rejects pairing input $($bad -join '/')"
+}
+
 # Sunshine service actions
 Check ((Get-SunshineServiceChange 'sunshine-autostart-off').Value -eq 'Manual' -and (Get-SunshineServiceChange 'sunshine-autostart-on').Value -eq 'Automatic') 'Sunshine startup choices'
 Check ((Get-SunshineServiceChange 'sunshine-start').Value -eq 'Running' -and (Get-SunshineServiceChange 'sunshine-stop').Kind -eq 'state') 'Sunshine start and stop'

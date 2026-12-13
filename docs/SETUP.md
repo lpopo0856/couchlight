@@ -11,7 +11,7 @@ Use a normal Windows 11 x64 desktop session with Steam installed. PowerShell 7.4
 3. Run **Setup…** in the UI, or `inspect` then `setup` on the command line. Both read the display inventory from Sunshine's English log and reject duplicate EDID codes. Command-line options `-SunshineLog 'D:\Tools\Sunshine\config\sunshine.log'` and `-SteamPath 'D:\Steam'` cover nonstandard locations.
 4. Setup writes `settings.json` and `sunshine-snippet.txt` to `%LOCALAPPDATA%\Couchlight`. **Apply to Sunshine** (or `apply`) then, with administrator approval:
    - saves the current `sunshine.conf` once as `sunshine-original.conf` in that folder,
-   - replaces only the keys it manages (`output_name`, `dd_*`, `audio_sink`) and keeps every other line,
+   - replaces only the keys it manages (`output_name`, `dd_*`, `audio_sink`, `origin_web_ui_allowed`) and keeps every other line,
    - restarts the Sunshine service, which ends any stream.
    It does nothing when Sunshine already has the same values. `unapply` (or **Restore original Sunshine settings** in Setup) puts the original values of those keys back.
 5. Match Moonlight's resolution and refresh rate and enable game optimization. If the client's screen does not run at exactly 60 Hz (a TV's 1440p mode is often 59.95 Hz), use its real rate with up to three decimals, and add the same mode to the virtual display driver; otherwise a frame is dropped every few seconds to minutes. Start the watcher while not streaming, then connect. The watcher finds the virtual display by EDID rather than Windows display number. Sunshine must support `ensure_active` and `dd_config_revert_on_disconnect`. If games keep listing only the PC monitor's resolutions, turn on *Make the TV the main screen while streaming* (`ensure_primary`); the taskbar and new windows then follow the TV until you disconnect.
@@ -61,3 +61,14 @@ Session detection depends on Sunshine's English `CLIENT CONNECTED` / `CLIENT DIS
 Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). Run `uninstall` (or turn off start at sign-in) before moving the folder. Use **Restore original Sunshine settings** (`unapply`). Disable the extra display in Windows if needed. This tool never removes drivers.
 
 If the watcher cannot run, remove the Couchlight shortcut from `shell:startup` Never upload your settings or logs.
+
+## Sunshine admin account and pairing
+
+In the Sunshine section, click **Password…**:
+
+- **Reset to a new random password** sets Sunshine's admin login to user `couchlight` with a random password (administrator approval; Sunshine restarts). Paired devices are kept.
+- Or type the username and password you already use and click **Use current password**.
+
+Couchlight keeps the password encrypted for your Windows account. The same dialog shows and copies it, so you can always sign in to `https://localhost:47990` yourself. Couchlight sets `origin_web_ui_allowed = pc`, so that page opens only on this PC.
+
+To pair Moonlight, pick this PC in Moonlight, then click **Pair a device…** in Couchlight, choose the waiting device, type the 4-digit PIN and click **Pair**. The same dialog lists paired devices and can unpair them.
