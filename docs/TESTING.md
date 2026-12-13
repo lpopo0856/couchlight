@@ -1,6 +1,6 @@
 # Verification
 
-Run `pwsh -NoProfile -File .\tests\Test.ps1` on Windows. This compiles the interop sources and uses synthetic data. It does not call the audio setters, move windows or install a shortcut.
+Run `pwsh -NoProfile -File .\tests\Test.ps1` on Windows. This compiles the interop sources, builds the control panel off-screen and uses synthetic data in a temporary folder. It does not call the audio setters, move windows, change Sunshine or install a shortcut.
 
 ## Hardware checklist
 
@@ -13,6 +13,9 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] Turn each physical monitor off and back on. Check stream statistics for sustained frame loss.
 - [ ] Disconnect without quitting the game. Confirm display rollback and local sound. Repeat with the game closed first, then reopen it locally for pending restoration.
 - [ ] Test session resume, network loss, stopping Sunshine and the next sign-in. Record any incomplete restoration.
-- [ ] Stop and uninstall. Confirm the shortcut was removed, then restore Sunshine settings manually.
+- [ ] Open the control panel with `LivingRoom Bridge.cmd`, run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
+- [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
+- [ ] Open a program listed under Not games during a stream. Confirm it is not moved or rerouted.
+- [ ] Stop and uninstall, then use Restore original Sunshine settings. Confirm the shortcut was removed and `sunshine.conf` matches the original values.
 
 A pass for one configuration does not imply a pass for all games or hosts.

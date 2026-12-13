@@ -1,10 +1,21 @@
 # Changelog
 
+## 0.2.0 — preview
+
+- Added a bilingual control panel (Traditional Chinese / English) with status, plain-language problems, setup wizard, recovery, sign-in and desktop shortcuts. Ordinary users no longer need the command line.
+- Added `LivingRoom Bridge.cmd`, which finds PowerShell 7.4+, offers to install it with winget and avoids the "not digitally signed" error on downloaded files.
+- Added `apply` / `unapply`: back up `sunshine.conf`, replace only the managed keys, restart Sunshine, and restore the original values later.
+- Added `start` to run the watcher in the background without signing out.
+- Added exclusions (`excludes`) for non-game programs in Steam libraries. Wallpaper Engine, SteamVR and Steam's own folders are excluded by default.
+- Added a display safety net that restores the saved monitor layout if Sunshine stops during a stream.
+- The watcher now reports its current problem in `health.txt` and falls back to the current audio defaults when no baseline was recorded.
+- `setup -Audio` hides Steam's virtual microphone and marks the suggested speaker.
+- Added the app icon and more offline tests (config merging, exclusions, UI construction).
+- Profiles from 0.1.0 keep working.
+
 ## 0.1.0 — preview
 
 - Added local setup and Sunshine snippet generation for an extended virtual desktop.
 - Added Steam library discovery, Big Picture window placement and optional focus.
 - Added optional Windows audio routing with a recovery journal.
 - Added login shortcut management and offline checks.
-
-The generalized build needs independent hardware testing before a stable release.

@@ -2,53 +2,64 @@
 
 [English](README.md) · [設定細節](docs/SETUP.md) · [測試清單](docs/TESTING.md) · [MIT 授權](LICENSE)
 
-**關掉電腦螢幕，在客廳用手把玩 Steam。** 這個 Windows 小工具配合 Sunshine、Moonlight 和虛擬顯示器，把 Steam 大螢幕模式與支援的遊戲視窗移到電視端。可選擇讓 PC 上的影片和遊戲使用不同音訊輸出。
+**電腦照常用，遊戲在電視上玩。** 這個 Windows 小工具配合 Sunshine、Moonlight 和虛擬螢幕，把 Steam 大螢幕模式和遊戲送到電視，桌面留在原本的螢幕上；也可以讓遊戲聲音送到電視、PC 其他聲音留在本機喇叭。
 
-目前為 **v0.1.0 預覽版**。需要 Windows 11 x64、PowerShell 7.4 以上和 Steam。樹莓派只是其中一種 Moonlight 客戶端。
+目前為 **v0.2.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免費，缺少時會協助安裝）。樹莓派只是其中一種 Moonlight 客戶端。
 
-## 第一次設定
+## 開始使用
 
-1. 先安裝 [Sunshine](https://github.com/SunshineStream/Sunshine)，用 [Moonlight](https://moonlight-stream.org/) 完成配對並測試普通串流。
-2. 從原廠取得已簽署的 [VDD](https://github.com/VirtualDrivers/Virtual-Display-Driver) 或其他支援 EDID 的虛擬螢幕。建立一台，讓 Windows 在平常使用時中斷連接這台顯示器，保留驅動。重新啟動 Sunshine。
-3. 將專案解壓至固定、可信任的資料夾，使用一般使用者開啟 PowerShell 7。先列出裝置，再執行設定精靈。
+1. 安裝 [Sunshine](https://github.com/SunshineStream/Sunshine)，用 [Moonlight](https://moonlight-stream.org/) 完成配對，確認一般串流正常。
+2. 安裝**一台**支援 EDID 的虛擬螢幕，例如已簽署的 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)，然後重新啟動 Sunshine。
+3. 下載並解壓縮到會長期保留的資料夾，例如 `文件\LivingRoom Bridge`。
+4. 雙擊 **`LivingRoom Bridge.cmd`**。如果沒有 PowerShell 7，它會詢問是否用 winget 安裝。
+5. 按 **設定…**，確認自動選好的虛擬螢幕和解析度，按 **儲存**。程式會詢問是否寫入 Sunshine（會先備份原設定，需要管理員權限），以及是否在登入時自動啟動。
+6. 按 **建立桌面捷徑**，之後從桌面打開控制台。
+
+用 Moonlight 連線並開啟 Steam 大螢幕模式。控制台會顯示目前狀態、用白話說明遇到的問題，卡住時可以按 **救援還原**。
+
+## 控制台
+
+| 顯示 | 按鈕 |
+|---|---|
+| 監控程式、Sunshine、Sunshine 設定是否已套用 | 啟動 / 停止監控 |
+| 串流狀態、虛擬螢幕 | 設定…、套用到 Sunshine |
+| 送到電視或等待還原的遊戲音訊 | 開機自動啟動 開 / 關 |
+| 監控遇到的問題 | 救援還原（停止、還原音訊和螢幕排列） |
+| 最近紀錄 | 建立桌面捷徑、紀錄檔、說明 |
+
+介面語言跟隨 Windows 顯示語言（繁體中文或英文）。
+
+## 功能
+
+- 讀取 Sunshine 的螢幕清單，自動建議虛擬螢幕和對應的 Sunshine 設定。
+- 使用 Sunshine 的延伸螢幕模式，實體螢幕保持開啟、可以照常使用。
+- 自動找出所有 Steam 遊戲庫，把大螢幕模式和遊戲視窗移到虛擬螢幕。預設排除 Wallpaper Engine、SteamVR 等非遊戲程式，也可以自行新增。
+- 可選擇在遊戲啟動時切換焦點（讓手把有反應），以及遊戲音訊分流。
+- 串流中 Sunshine 意外停止時，15 秒後還原本機螢幕排列。
+- 設定、還原資料和 Sunshine 原設定的備份都放在 `%LOCALAPPDATA%\LivingRoomBridge`。
+
+不安裝驅動、不取代 Sunshine、不建立第二個 Windows 工作階段，也不會連線到網路。
+
+## 命令列
+
+介面裡的功能也可以用 PowerShell 7 執行：
 
 ```powershell
-pwsh -NoProfile -File .\Bridge.ps1 inspect
-pwsh -NoProfile -File .\Bridge.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus
+pwsh -NoProfile -File .\Bridge.ps1 inspect      # 列出螢幕、音訊裝置和 Steam
+pwsh -NoProfile -File .\Bridge.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
+pwsh -NoProfile -File .\Bridge.ps1 apply        # 寫入 Sunshine（先備份）
+pwsh -NoProfile -File .\Bridge.ps1 start        # 在背景啟動監控
+pwsh -NoProfile -File .\Bridge.ps1 install      # 登入時自動啟動
+pwsh -NoProfile -File .\Bridge.ps1 status
 ```
 
-4. 選擇虛擬顯示器，確認後輸入 `YES`。設定檔會放在 `%LOCALAPPDATA%\LivingRoomBridge`。工具不會直接寫入 Sunshine。
-5. 備份原本的 `sunshine.conf`，把產生的 `sunshine-snippet.txt` 逐項合併，同名設定只留一份。重新啟動 Sunshine。Moonlight 啟用遊戲最佳化，並選擇相同解析度與幀率。
-6. 尚未開始串流前執行下列命令，保持視窗開啟，再用 Moonlight 連線 Steam Big Picture。
-
-```powershell
-pwsh -NoProfile -File .\Bridge.ps1 run
-```
-
-驗證正常後，另開終端機執行 `pwsh -File .\Bridge.ps1 install`，下次 Windows 登入時就會啟動。請保留專案位置。
-
-## 選用音訊分流
-
-結束串流後先執行 `stop`，在 setup 命令後加上 `-Audio`，選 Steam Streaming Speakers 等虛擬播放裝置，更新 Sunshine 設定。Moonlight 要啟用「在主機播放音訊」，搭配明確指定的 audio_sink。啟動監控前確認 Windows 預設是自己的喇叭或耳機。建議測試遊戲音效和瀏覽器能否各自播放。
-
-音訊分流使用未公開的 Windows 介面，預設關閉。遊戲若先關閉，可能需要在未串流時重新開啟一次，才可完成音訊還原。不要刪除 routes.json。
-
-## 停止與還原
-
-```powershell
-pwsh -File .\Bridge.ps1 status
-pwsh -File .\Bridge.ps1 stop
-pwsh -File .\Bridge.ps1 restore
-pwsh -File .\Bridge.ps1 uninstall
-```
-
-請先斷線。uninstall 會移除本工具的登入捷徑，保留個人設定檔。另行還原 Sunshine 和 Moonlight 原本選項。虛擬顯示器的啟用和還原由 Sunshine 管理。
+如果下載 ZIP 後直接執行腳本，Windows 可能以「未經數位簽署」拒絕執行。請在專案資料夾執行一次 `Get-ChildItem -Recurse | Unblock-File`，或改用 `.cmd` 啟動檔，它已處理這個問題。所有命令見[設定細節](docs/SETUP.md)。
 
 ## 限制
 
-- Windows 仍共用前景焦點，點到 PC 視窗後，電視端遊戲可能暫停。建議使用無邊框視窗。
-- 同一 Sunshine 主機的所有串流用戶都會套用。程式不靠裝置名稱驗證身分。
-- 自動定位會處理設定的 Steam 遊戲庫內有視窗的程式，部分啟動器或獨佔全螢幕遊戲可能例外。
-- 專用版曾於 Windows 和樹莓派 5 實機測試。通用版已做離線與隔離流程測試，尚未驗證所有硬體組合。
+- 同一台 Sunshine 主機的所有 Moonlight 用戶端共用這份設定，Sunshine 的紀錄無法分辨用戶端。
+- 電視和 PC 共用 Windows 前景焦點，點到桌面視窗可能讓遊戲暫停。建議使用無邊框視窗；部分獨佔全螢幕遊戲可能不受控制。
+- 音訊分流使用未公開的 Windows 介面，預設關閉。串流中關掉的遊戲，會在下次未串流時開啟時完成音訊還原。
+- 在樹莓派 5 + Windows 11 實機開發。其他硬體需要[你的測試回報](docs/TESTING.md)。
 
 本專案使用 [MIT 授權](LICENSE)。驅動、Steam、Sunshine 和 Moonlight 由各自的授權條款管理。

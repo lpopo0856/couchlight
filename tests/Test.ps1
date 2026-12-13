@@ -1,4 +1,4 @@
-#requires -Version 7.4
+﻿#requires -Version 7.4
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 . "$root\src\Core.ps1"
@@ -8,8 +8,9 @@ function Check($condition,$description) {
     $script:checks++
 }
 foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter *.ps1 -Recurse) {
-    [void][scriptblock]::Create((Get-Content -LiteralPath $file.FullName -Raw))
-    Check $true $file.Name
+    $errors=$null
+    [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errors)
+    Check (!$errors) "Parse $($file.Name): $($errors | Select-Object -First 1)"
 }
 foreach ($file in Get-ChildItem "$root\src\*.cs") {Add-Type -Path $file.FullName; Check $true $file.Name}
 $sample=@"
@@ -28,16 +29,26 @@ $blocked=$false
 try {Select-StreamMonitor @($screen,$screen) ABC0123} catch {$blocked=$true}
 Check $blocked 'Ambiguous display blocked'
 Check ((Get-SessionEvent @('CLIENT CONNECTED','CLIENT DISCONNECTED')) -eq 'DISCONNECTED') 'Disconnect'
-Check ((Get-SessionEvent @('CLIENT DISCONNECTED','Info: CLIENT CONNECTED','other')) -eq 'CONNECTED') 'Resume'
+Check ((Get-SessionEvent @('CLIENT DISCONNECTED','[2026-01-01 00:00:00.000]: Info: CLIENT CONNECTED','other')) -eq 'CONNECTED') 'Resume'
 Check ((Get-SessionEvent @('bad')) -eq 'UNKNOWN') 'Unknown session'
+
+# Libraries and exclusions
 $roots=@(Get-Libraries '"path" "D:\\Games"' 'C:\Steam')
 Check ($roots.Count -eq 2) 'Multiple libraries'
 Check (Test-GamePath 'd:\games\steamapps\common\Demo\app.exe' $roots) 'Case insensitive'
 Check (!(Test-GamePath 'D:\Games\steamapps\common-extra\app.exe' $roots)) 'Directory boundary'
+Check (!(Test-GamePath 'D:\Games\steamapps\common\wallpaper_engine\ui32.exe' $roots $DefaultExcludes)) 'Default exclusion by folder name'
+Check (Test-GamePath 'D:\Games\steamapps\common\Wallpaper Engine Clone\a.exe' $roots $DefaultExcludes) 'Exclusion matches whole folder names only'
+Check (!(Test-GamePath 'D:\Games\steamapps\common\Demo\launcher.exe' $roots @('D:\Games\steamapps\common\Demo\launcher.exe'))) 'Exclusion by full path'
+Check (Test-GamePath 'D:\Games\steamapps\common\Demo\game.exe' $roots @('D:\Games\steamapps\common\Demo\launcher.exe')) 'Full path exclusion is exact'
+
+# Audio route decisions
 Check ((Get-RouteDecision '' '' 'tv' $true) -eq 'apply') 'Apply route'
 Check ((Get-RouteDecision 'tv' '' 'tv' $false) -eq 'restore') 'Return to default'
 Check ((Get-RouteDecision 'headphones' '' 'tv' $false) -eq 'keep') 'Keep manual change'
-$cfg=@{schema=1;displayId=$catalog.device_id;displayCode='ABC0123';log='C:\Demo\sunshine.log';steam='C:\Steam';width=1920;height=1080;hz=60;audio=$false;focus=$false;extraRoots=@()}
+
+# Profile validation and Sunshine snippet
+$cfg=@{schema=2;displayId=$catalog.device_id;displayCode='ABC0123';log='C:\Demo\sunshine.log';steam='C:\Steam';width=1920;height=1080;hz=60;audio=$false;focus=$false;extraRoots=@();excludes=@('wallpaper_engine');displaySafety=$true}
 $lines=Get-SunshineLines $cfg
 Check ($lines -contains 'dd_configuration_option = ensure_active') 'Extended display'
 Check ($lines -contains 'dd_manual_resolution = 1920x1080') 'Custom resolution'
@@ -45,11 +56,28 @@ Check (!($lines -match 'audio_sink')) 'Audio opt-in'
 $cfg.audio=$true
 $cfg.sink='{0.0.0.00000000}.{00000000-0000-0000-0000-000000000002}'
 Check ((Get-SunshineLines $cfg) -contains "audio_sink = $($cfg.sink)") 'Explicit endpoint'
-$cfg.hz="60" + [char]10 + 'invalid'
-$blocked=$false
-try {Test-Settings $cfg} catch {$blocked=$true}
-Check $blocked 'No config injection'
-# Test local fixture setup and rollback without changing real Windows settings.
+foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @{excludes=@('*')}, @{schema=3}, @{displaySafety='yes'})) {
+    $copy=$cfg.Clone(); foreach ($k in $bad.Keys) {$copy[$k]=$bad[$k]}
+    $blocked=$false
+    try {Test-Settings $copy} catch {$blocked=$true}
+    Check $blocked "Rejects invalid profile $($bad.Keys)"
+}
+$v1=$cfg.Clone(); $v1.schema=1; $v1.Remove('excludes'); $v1.Remove('displaySafety')
+Test-Settings $v1; Check $true 'Accepts v0.1 profile'
+
+# sunshine.conf merging
+$conf=@('gamepad_driver = all','output_name = {old}','',' audio_sink={old-sink}','encoder = nvenc','')
+$merged=Merge-SunshineConfig $conf (Get-SunshineLines $cfg)
+Check ($merged[0] -eq 'gamepad_driver = all' -and $merged -contains 'encoder = nvenc') 'Unmanaged lines kept'
+Check (@($merged | Where-Object {$_ -match '^\s*output_name'}).Count -eq 1) 'Managed key written once'
+Check (@($merged | Where-Object {$_ -match '^\s*audio_sink'}).Count -eq 1 -and $merged -contains "audio_sink = $($cfg.sink)") 'Managed value replaced'
+Check (Test-ConfigApplied $merged (Get-SunshineLines $cfg)) 'Applied state detected'
+Check (!(Test-ConfigApplied $conf (Get-SunshineLines $cfg))) 'Pending state detected'
+$undo=Merge-SunshineConfig $merged (Get-ManagedLines $conf)
+Check (($undo -join '|') -eq 'gamepad_driver = all||encoder = nvenc||output_name = {old}| audio_sink={old-sink}') 'Undo restores original managed lines'
+Check (((Merge-SunshineConfig @('gamepad_driver = all') @()) -join '|') -eq 'gamepad_driver = all') 'Undo without managed lines'
+
+# Isolated setup, preview, apply detection and UI construction. Nothing outside a temp folder is touched.
 if ($IsWindows) {
     $tmp=Join-Path ([IO.Path]::GetTempPath()) ("bridge-test-"+[guid]::NewGuid().ToString('N'))
     $before=$env:LOCALAPPDATA
@@ -58,21 +86,44 @@ if ($IsWindows) {
         [void][IO.Directory]::CreateDirectory($tmp)
         New-Item -ItemType File -Path "$tmp\steam.exe" | Out-Null
         $sample | Set-Content "$tmp\sunshine.log"
+        'gamepad_driver = all' | Set-Content "$tmp\sunshine.conf"
         function Read-Host($Prompt) { if ($Prompt -like 'Save local*') {return 'YES'}; '0' }
         & "$root\Bridge.ps1" setup -SunshineLog "$tmp\sunshine.log" -SteamPath $tmp -Width 1920 -Height 1080 6>$null | Out-Null
         $preview=& "$root\Bridge.ps1" preview
         Check ($preview -contains 'dd_manual_resolution = 1920x1080') 'Setup and preview'
         Check ((Get-Content "$tmp\sunshine.log" -Raw).Trim() -eq $sample.Trim()) 'Source untouched'
+        $saved=Get-Content "$tmp\LivingRoomBridge\settings.json" -Raw | ConvertFrom-Json
+        Check ($saved.schema -eq 2 -and $saved.excludes -contains 'wallpaper_engine') 'New profiles include default exclusions'
+        Check ((& "$root\Bridge.ps1" status) -match 'Sunshine settings: pending') 'Status reports pending apply'
+        Merge-SunshineConfig @('gamepad_driver = all') $preview | Set-Content "$tmp\sunshine.conf"
+        Check ((& "$root\Bridge.ps1" apply) -match 'already') 'Apply is a no-op when settings match'
+
+        . "$root\src\Common.ps1"
+        Initialize-BridgePaths
+        . "$root\src\App.ps1"
+        # Fail the test instead of showing WinForms' "unhandled exception" dialog.
+        [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
+        $form=New-BridgeWindow
+        $form.StartPosition='Manual'; $form.Location=[Drawing.Point]::new(-32000,-32000); $form.ShowInTaskbar=$false
+        $form.Show()
+        1..5 | ForEach-Object { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+        Check ($script:Rows['conf'].Text -and $script:Rows['watch'].Text -ne '…') 'UI shows and reads status offline'
+        Check (!$script:BtnApply.Visible) 'UI hides Apply when Sunshine already matches'
+        $script:SetupSeen=$null
+        $closer=[Windows.Forms.Timer]@{Interval=800}
+        $closer.Add_Tick({
+            $closer.Stop()
+            $dlg=[Windows.Forms.Application]::OpenForms | Where-Object {$_ -ne $script:Form} | Select-Object -First 1
+            if ($dlg) {$script:SetupSeen=$dlg.Text; $dlg.DialogResult='Cancel'}
+        })
+        $closer.Start()
+        Show-SetupDialog
+        $closer.Dispose()
+        Check $script:SetupSeen 'Setup dialog opens with an existing profile'
+        $form.Close(); $form.Dispose()
     } finally {
         $env:LOCALAPPDATA=$before
-        foreach ($f in 'steam.exe','sunshine.log','LivingRoomBridge\settings.json','LivingRoomBridge\sunshine-snippet.txt') {
-            $path=Join-Path $tmp $f
-            if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path}
-        }
-        if (Test-Path "$tmp\LivingRoomBridge") {[IO.Directory]::Delete("$tmp\LivingRoomBridge")}
-        [IO.Directory]::Delete($tmp)
+        if ($tmp -like '*bridge-test-*' -and (Test-Path $tmp)) {Remove-Item -LiteralPath $tmp -Recurse -Force}
     }
 }
 "PASS: $script:checks offline checks"
-
-

@@ -12,11 +12,11 @@ Windows companion for Sunshine and Moonlight. Move Steam Big Picture and games t
 sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-display virtual-display-driver headless-gaming couch-gaming windows-11 powershell csharp audio-routing multi-monitor raspberry-pi remote-play htpc
 ```
 
-**Release title** — LivingRoom Bridge v0.1.0-preview
+**Release title** — LivingRoom Bridge v0.2.0-preview
 
 **Release notes**
 
-This preview generates an extended-display profile for Sunshine, places Steam Big Picture on a virtual monitor, and supports opt-in Windows audio routing and launch focus. Read the setup and rollback guide first. No drivers are distributed. Hardware feedback is welcome.
+This preview adds a control panel and setup wizard, so no command line is needed. It applies an extended-display profile to Sunshine (with backup and undo), places Steam Big Picture and games on a virtual monitor, and supports opt-in Windows audio routing and launch focus. Double-click `LivingRoom Bridge.cmd` to start. No drivers are distributed. Hardware feedback is welcome.
 
 ## 發佈前檢查
 
