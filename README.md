@@ -2,9 +2,9 @@
 
 [繁體中文](README.zh-TW.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [MIT](LICENSE)
 
-**Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and (optionally) game audio goes to the TV while everything else keeps playing on your PC speakers.
+**Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and Sunshine sends the PC's audio to the TV while you stream.
 
-**v0.2.2 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
+**v0.3.0 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
 
 ```text
 Windows gaming PC
@@ -33,8 +33,8 @@ Connect from Moonlight and open Steam Big Picture. The control panel shows what 
 |---|---|
 | Watcher, Sunshine and whether its settings are applied | Start / stop the watcher |
 | Streaming state and virtual display | Setup… and Apply to Sunshine |
-| Game audio routed to the TV or still waiting to be restored | Start at sign-in on / off |
-| Problems the watcher ran into | Recover (stop, restore audio and display layout) |
+| Which virtual speaker carries audio to the TV | Start at sign-in on / off |
+| Problems the watcher ran into | Recover (stop, restore the display layout) |
 | Recent events | Desktop shortcut, log, help |
 
 The UI follows the Windows display language (Traditional Chinese or English).
@@ -44,7 +44,8 @@ The UI follows the Windows display language (Traditional Chinese or English).
 - Reads Sunshine's display list and suggests the virtual display and a matching Sunshine configuration.
 - Uses Sunshine's extended display mode. Your physical monitors stay on and usable.
 - Detects every Steam library and moves Big Picture and game windows to the virtual display. Folders such as Wallpaper Engine and SteamVR are excluded by default, and you can add your own.
-- Optionally brings the game to the front so the controller works, and routes game audio to the stream.
+- Optionally brings the game to the front so the controller works.
+- Sets Sunshine's `audio_sink` to the virtual speaker you choose, so Sunshine moves all PC audio to the TV while streaming and back afterwards.
 - If Sunshine stops in the middle of a stream, restores your saved monitor layout after 15 seconds.
 - Keeps its settings, recovery data and the original Sunshine settings under `%LOCALAPPDATA%\Couchlight`.
 
@@ -56,7 +57,7 @@ Everything in the UI is also available from PowerShell 7:
 
 ```powershell
 pwsh -NoProfile -File .\Couchlight.ps1 inspect      # list displays, audio devices and Steam
-pwsh -NoProfile -File .\Couchlight.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
+pwsh -NoProfile -File .\Couchlight.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus
 pwsh -NoProfile -File .\Couchlight.ps1 apply        # write settings to Sunshine (backs up first)
 pwsh -NoProfile -File .\Couchlight.ps1 start        # run the watcher in the background
 pwsh -NoProfile -File .\Couchlight.ps1 install      # start at sign-in
@@ -69,7 +70,7 @@ If you downloaded the ZIP and run scripts directly, Windows may refuse them as "
 
 - All Moonlight clients of the same Sunshine host share this configuration. Sunshine's log does not identify clients.
 - The TV and the PC share Windows foreground focus. Clicking a desktop window can pause the game. Borderless window mode works best; some exclusive-fullscreen games ignore placement.
-- Audio routing uses undocumented Windows interfaces and is off by default. Games closed during a stream finish restoring their audio the next time they are opened while not streaming.
+- While streaming, all PC audio goes to the TV; the PC speakers are silent until you disconnect. Per-app audio routing was removed in 0.3.0.
 - Developed on a Raspberry Pi 5 + Windows 11 setup. Other hardware needs [your test reports](docs/TESTING.md).
 
 ## Project

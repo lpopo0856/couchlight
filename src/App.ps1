@@ -1,7 +1,6 @@
 ﻿# Control panel and setup wizard. Started with: Couchlight.ps1 ui
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Path "$PSScriptRoot\DesktopTools.cs"
-Add-Type -Path "$PSScriptRoot\Endpoint.cs"
 
 $script:zh = (Get-UICulture).Name -like 'zh*'
 function T([string]$Zh, [string]$En) { if ($script:zh) { $Zh } else { $En } }
@@ -105,22 +104,16 @@ function Show-SetupDialog {
     $focus = [Windows.Forms.CheckBox]@{ Text = T '遊戲啟動時自動切換焦點（讓手把有反應）' 'Bring games to the front at launch (controller input)'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.focus } else { $true }) }
     Add-Row (T '焦點' 'Focus') $focus ''
 
-    $audioStack = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; FlowDirection = 'TopDown'; WrapContents = $false; Margin = [Windows.Forms.Padding]::new(0) }
-    $audio = [Windows.Forms.CheckBox]@{ Text = T '遊戲聲音送到電視，PC 其他聲音留在本機' 'Send game audio to the TV, keep other PC audio local'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.audio } else { $false }) }
     $sinkBox = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 430 }
     foreach ($o in $outputs) { [void]$sinkBox.Items.Add("$($o.Name) — $($o.Label)$(if ($o.Suggested) { T '（建議）' ' (suggested)' })") }
-    if ($outputs.Count) {
-        $sel = if ($cfg -and $cfg.sink) { [array]::IndexOf(@($outputs.Id), $cfg.sink) } else { 0 }
-        $sinkBox.SelectedIndex = [Math]::Max(0, $sel)
-    }
-    $sinkBox.Enabled = $audio.Checked
-    $audio.Add_CheckedChanged({ $sinkBox.Enabled = $audio.Checked })
-    $audioStack.Controls.AddRange(@($audio, $sinkBox))
-    Add-Row (T '音訊分流' 'Audio routing') $audioStack (T '選 Sunshine 專用的虛擬喇叭（通常是 Steam Streaming Speakers）。Moonlight 要開啟「在主機播放音訊」。使用未公開的 Windows 介面，預設關閉。' 'Pick a virtual speaker dedicated to Sunshine (usually Steam Streaming Speakers). Enable "Play audio on host PC" in Moonlight. Uses undocumented Windows interfaces; off by default.')
+    [void]$sinkBox.Items.Add((T '不指定（由 Sunshine 決定）' "Don't set (Sunshine decides)"))
+    $sel = if ($cfg -and $cfg.sink) { [array]::IndexOf(@($outputs.Id), $cfg.sink) } elseif ($cfg) { $outputs.Count } else { 0 }
+    $sinkBox.SelectedIndex = if ($sel -ge 0) { $sel } else { $outputs.Count }
+    Add-Row (T '電視音訊' 'TV audio') $sinkBox (T '串流時 Sunshine 會把 PC 的聲音全部轉到這個虛擬喇叭送到電視，電腦喇叭靜音；斷線後切回原本的喇叭。通常選 Steam Streaming Speakers。' 'While streaming, Sunshine moves all PC audio to this virtual speaker and sends it to the TV, muting the PC; it switches back after you disconnect. Usually Steam Streaming Speakers.')
 
     $ex = [Windows.Forms.TextBox]@{ Multiline = $true; Width = 430; Height = 70; ScrollBars = 'Vertical'
         Text = (@(if ($cfg -and $null -ne $cfg.excludes) { $cfg.excludes } else { $script:DefaultExcludes }) -join "`r`n") }
-    Add-Row (T '不當成遊戲' 'Not games') $ex (T '一行一個：Steam 遊戲庫裡的資料夾名稱，或完整路徑。這些程式不會被搬到電視或改音訊。' 'One per line: a folder name in a Steam library, or a full path. These programs are never moved or rerouted.')
+    Add-Row (T '不當成遊戲' 'Not games') $ex (T '一行一個：Steam 遊戲庫裡的資料夾名稱，或完整路徑。這些程式不會被搬到電視。' 'One per line: a folder name in a Steam library, or a full path. These programs are never moved to the TV.')
 
     $buttons = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; Dock = 'Fill'; Margin = [Windows.Forms.Padding]::new(0, 10, 0, 0) }
     $grid.Controls.Add([Windows.Forms.Label]@{ AutoSize = $true }); $grid.Controls.Add($buttons)
@@ -137,15 +130,9 @@ function Show-SetupDialog {
 
     $save.Add_Click({
         try {
-            $sink = if ($audio.Checked -and $sinkBox.SelectedIndex -ge 0) { $outputs[$sinkBox.SelectedIndex].Id } else { '' }
-            if ($audio.Checked -and !$sink) { throw (T '找不到可用的播放裝置。' 'No playback device available.') }
-            if ($sink) {
-                foreach ($role in 0, 1, 2) { if ([LivingRoom]::Endpoint($role) -eq $sink) { throw (T '這個裝置目前是 Windows 預設喇叭。請先斷線，並在 Windows 音效設定把預設改回你自己的喇叭或耳機。' 'That device is currently the Windows default. Disconnect first and set your own speakers or headphones as the default in Windows Sound settings.') } }
-            }
-            $journal = Read-Journal
-            if ($journal.Count -and $cfg -and $cfg.sink -and $sink -ne $cfg.sink) { throw (T '還有遊戲音訊等待還原，暫時不能更換音訊裝置。請先在未串流時開啟那些遊戲一次。' 'Some game audio is still waiting to be restored, so the audio device cannot change yet. Open those games once while not streaming.') }
+            $sink = if ($sinkBox.SelectedIndex -ge 0 -and $sinkBox.SelectedIndex -lt $outputs.Count) { $outputs[$sinkBox.SelectedIndex].Id } else { '' }
             $new = New-BridgeProfile -Device $devices[$displayBox.SelectedIndex] -Log $log -Steam (Get-SteamPath) `
-                -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([int]$hz.Value) -Audio $audio.Checked -Sink $sink -Focus $focus.Checked `
+                -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([int]$hz.Value) -Sink $sink -Focus $focus.Checked `
                 -Excludes @($ex.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -ExtraRoots @(if ($cfg) { $cfg.extraRoots }) `
                 -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true })
             $script:SetupResult = $new
@@ -159,16 +146,22 @@ function Show-SetupDialog {
     Invoke-WithWait {
         $wasRunning = Test-Running
         if ($wasRunning) { Stop-Bridge }
-        Save-BridgeProfile $new
-        if ((Get-ApplyState ([pscustomobject]$new)) -ne 'applied') {
-            if ((Show-Message (T '設定已儲存。現在要把螢幕設定寫入 Sunshine 嗎？會先備份原本設定、重新啟動 Sunshine（會中斷串流），並要求管理員權限。' 'Settings saved. Write the display settings to Sunshine now? The original settings are backed up first, Sunshine restarts (ending any stream) and administrator approval is required.') 'Question' 'YesNo') -eq 'Yes') {
-                $r = Invoke-BridgeCli @('apply'); if (!$r.Ok) { throw $r.Err }
+        $applyError = $null
+        try {
+            Save-BridgeProfile $new
+            if ((Get-ApplyState ([pscustomobject]$new)) -ne 'applied') {
+                if ((Show-Message (T '設定已儲存。現在要寫入 Sunshine 嗎？會先備份原本設定、重新啟動 Sunshine（會中斷串流），並要求管理員權限。' 'Settings saved. Write them to Sunshine now? The original settings are backed up first, Sunshine restarts (ending any stream) and administrator approval is required.') 'Question' 'YesNo') -eq 'Yes') {
+                    $r = Invoke-BridgeCli @('apply'); if (!$r.Ok) { $applyError = $r.Err }
+                }
+            }
+        } finally {
+            # Always bring a previously running watcher back, even if saving or applying failed.
+            if ($wasRunning -or (Show-Message (T '要現在啟動監控，並在每次登入 Windows 時自動啟動嗎？' 'Start the watcher now and at every Windows sign-in?') 'Question' 'YesNo') -eq 'Yes') {
+                if (!(Test-Path $script:LinkFile)) { New-BridgeShortcut $script:LinkFile 'run' }
+                if (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
             }
         }
-        if ($wasRunning -or (Show-Message (T '要現在啟動監控，並在每次登入 Windows 時自動啟動嗎？' 'Start the watcher now and at every Windows sign-in?') 'Question' 'YesNo') -eq 'Yes') {
-            if (!(Test-Path $script:LinkFile)) { New-BridgeShortcut $script:LinkFile 'run' }
-            if (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
-        }
+        if ($applyError) { throw $applyError }
     }
 }
 
@@ -214,14 +207,12 @@ function Update-BridgeStatus {
         elseif ($streaming) { Set-Row 'stream' (T '上次串流未正常結束' 'Last stream did not end cleanly') $c.Amber }
         else { Set-Row 'stream' (T '未串流（本機模式）' 'Not streaming (local)') $c.Gray }
 
-        $j = Read-Journal
-        if ($cfg -and !$cfg.audio) { Set-Row 'audio' (T '未啟用' 'Off') $c.Gray }
-        elseif (!$j.Count) { Set-Row 'audio' (T '無待還原' 'Nothing pending') $c.Gray }
-        else {
-            $names = ($j.Keys | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }) -join ', '
-            if ($streaming) { Set-Row 'audio' ((T '送到電視：' 'On TV: ') + $names) $c.Gray }
-            else { Set-Row 'audio' ((T '待還原（下次開啟時）：' 'Pending (next launch): ') + $names) $c.Amber }
-        }
+        if (!$cfg) { Set-Row 'audio' '—' $c.Gray }
+        elseif ($cfg.sink) {
+            $name = (Get-Outputs | Where-Object Id -eq $cfg.sink | Select-Object -First 1).Name
+            if ($name) { Set-Row 'audio' ((T '串流時全部轉到 ' 'All audio to ') + $name) $c.Gray }
+            else { Set-Row 'audio' (T '選的虛擬喇叭不見了，請重新設定' 'The selected virtual speaker is missing. Run Setup.') $c.Amber }
+        } else { Set-Row 'audio' (T '由 Sunshine 決定' 'Sunshine decides') $c.Gray }
 
         $auto = Test-Path $script:LinkFile
         Set-Row 'auto' $(if ($auto) { T '開啟' 'On' } else { T '關閉' 'Off' }) $(if ($auto) { $c.Green } else { $c.Gray })
@@ -260,7 +251,7 @@ function New-BridgeWindow {
     $script:Rows = [ordered]@{}
     foreach ($row in @(
         @('watch', (T '監控程式' 'Watcher')), @('sun', 'Sunshine'), @('conf', (T 'Sunshine 設定' 'Sunshine settings')),
-        @('stream', (T '串流' 'Streaming')), @('vdd', (T '虛擬螢幕' 'Virtual display')), @('audio', (T '遊戲音訊' 'Game audio')),
+        @('stream', (T '串流' 'Streaming')), @('vdd', (T '虛擬螢幕' 'Virtual display')), @('audio', (T '電視音訊' 'TV audio')),
         @('auto', (T '開機自動啟動' 'Start at sign-in')), @('health', (T '問題' 'Problems')))) {
         $grid.Controls.Add((New-Label $row[1]))
         $v = New-Label '…' $c.Bold; $v.MaximumSize = [Drawing.Size]::new(440, 0)
@@ -272,7 +263,7 @@ function New-BridgeWindow {
     $script:BtnToggle = New-Button '…' {
         Invoke-WithWait {
             if (Test-Running) {
-                $msg = if (Test-Path $script:sessionFlag) { T '正在串流。停止監控會把遊戲聲音改回 PC，但不會中斷串流。確定停止？' 'A stream is active. Stopping returns game audio to the PC but keeps the stream running. Stop?' } else { T '停止監控並還原音訊設定？' 'Stop the watcher and restore audio settings?' }
+                $msg = if (Test-Path $script:sessionFlag) { T '正在串流。停止監控不會中斷串流，但之後開的遊戲不會再自動移到電視。確定停止？' 'A stream is active. Stopping keeps the stream running, but games launched afterwards are no longer moved to the TV. Stop?' } else { T '停止監控？' 'Stop the watcher?' }
                 if ((Show-Message $msg 'Question' 'OKCancel') -ne 'OK') { return }
                 Stop-Bridge
             } elseif (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
@@ -292,7 +283,7 @@ function New-BridgeWindow {
         }
     } $bar
     New-Button (T '救援還原' 'Recover') {
-        if ((Show-Message (T '會停止監控、還原遊戲音訊，並在虛擬螢幕仍啟用時還原本機螢幕排列。請先從 Moonlight 斷線。繼續？' 'Stops the watcher, restores game audio and, if the virtual display is still active, the local display layout. Disconnect Moonlight first. Continue?') 'Warning' 'OKCancel') -ne 'OK') { return }
+        if ((Show-Message (T '會停止監控，並在虛擬螢幕仍啟用時還原本機螢幕排列。請先從 Moonlight 斷線。繼續？' 'Stops the watcher and, if the virtual display is still active, restores the local display layout. Disconnect Moonlight first. Continue?') 'Warning' 'OKCancel') -ne 'OK') { return }
         Invoke-WithWait {
             $r = Invoke-BridgeCli @('restore')
             if ($r.Ok) { Show-Message (T '已還原。監控已停止，按「啟動監控」可重新開始。' 'Restored. The watcher is stopped; click Start watcher to resume.') | Out-Null } else { throw $r.Err }

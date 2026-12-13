@@ -42,27 +42,23 @@ Check (Test-GamePath 'D:\Games\steamapps\common\Wallpaper Engine Clone\a.exe' $r
 Check (!(Test-GamePath 'D:\Games\steamapps\common\Demo\launcher.exe' $roots @('D:\Games\steamapps\common\Demo\launcher.exe'))) 'Exclusion by full path'
 Check (Test-GamePath 'D:\Games\steamapps\common\Demo\game.exe' $roots @('D:\Games\steamapps\common\Demo\launcher.exe')) 'Full path exclusion is exact'
 
-# Audio route decisions
-Check ((Get-RouteDecision '' '' 'tv' $true) -eq 'apply') 'Apply route'
-Check ((Get-RouteDecision 'tv' '' 'tv' $false) -eq 'restore') 'Return to default'
-Check ((Get-RouteDecision 'headphones' '' 'tv' $false) -eq 'keep') 'Keep manual change'
-
 # Profile validation and Sunshine snippet
-$cfg=@{schema=2;displayId=$catalog.device_id;displayCode='ABC0123';log='C:\Demo\sunshine.log';steam='C:\Steam';width=1920;height=1080;hz=60;audio=$false;focus=$false;extraRoots=@();excludes=@('wallpaper_engine');displaySafety=$true}
+$cfg=@{schema=3;displayId=$catalog.device_id;displayCode='ABC0123';log='C:\Demo\sunshine.log';steam='C:\Steam';width=1920;height=1080;hz=60;sink='';focus=$false;extraRoots=@();excludes=@('wallpaper_engine');displaySafety=$true}
 $lines=Get-SunshineLines $cfg
 Check ($lines -contains 'dd_configuration_option = ensure_active') 'Extended display'
 Check ($lines -contains 'dd_manual_resolution = 1920x1080') 'Custom resolution'
-Check (!($lines -match 'audio_sink')) 'Audio opt-in'
-$cfg.audio=$true
+Check (!($lines -match 'audio_sink')) 'No audio_sink without a virtual speaker'
 $cfg.sink='{0.0.0.00000000}.{00000000-0000-0000-0000-000000000002}'
-Check ((Get-SunshineLines $cfg) -contains "audio_sink = $($cfg.sink)") 'Explicit endpoint'
-foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @{excludes=@('*')}, @{schema=3}, @{displaySafety='yes'})) {
+Check ((Get-SunshineLines $cfg) -contains "audio_sink = $($cfg.sink)") 'audio_sink written for the virtual speaker'
+$v2=$cfg.Clone(); $v2.schema=2; $v2.audio=$false
+Check ((Get-SunshineLines $v2) -contains "audio_sink = $($cfg.sink)") '0.2 profile with routing off still hands audio to Sunshine'
+foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @{excludes=@('*')}, @{schema=4}, @{displaySafety='yes'}, @{sink='speakers'})) {
     $copy=$cfg.Clone(); foreach ($k in $bad.Keys) {$copy[$k]=$bad[$k]}
     $blocked=$false
     try {Test-Settings $copy} catch {$blocked=$true}
     Check $blocked "Rejects invalid profile $($bad.Keys)"
 }
-$v1=$cfg.Clone(); $v1.schema=1; $v1.Remove('excludes'); $v1.Remove('displaySafety')
+$v1=$cfg.Clone(); $v1.schema=1; $v1.audio=$true; $v1.Remove('excludes'); $v1.Remove('displaySafety')
 Test-Settings $v1; Check $true 'Accepts v0.1 profile'
 
 # sunshine.conf merging
@@ -93,7 +89,7 @@ if ($IsWindows) {
         Check ($preview -contains 'dd_manual_resolution = 1920x1080') 'Setup and preview'
         Check ((Get-Content "$tmp\sunshine.log" -Raw).Trim() -eq $sample.Trim()) 'Source untouched'
         $saved=Get-Content "$tmp\Couchlight\settings.json" -Raw | ConvertFrom-Json
-        Check ($saved.schema -eq 2 -and $saved.excludes -contains 'wallpaper_engine') 'New profiles include default exclusions'
+        Check ($saved.schema -eq 3 -and $null -eq $saved.audio -and $saved.excludes -contains 'wallpaper_engine') 'New profiles include default exclusions'
         Check ((& "$root\Couchlight.ps1" status) -match 'Sunshine settings: pending') 'Status reports pending apply'
         Merge-SunshineConfig @('gamepad_driver = all') $preview | Set-Content "$tmp\sunshine.conf"
         Check ((& "$root\Couchlight.ps1" apply) -match 'already') 'Apply is a no-op when settings match'

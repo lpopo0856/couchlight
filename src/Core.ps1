@@ -66,17 +66,17 @@ function Test-GamePath([string]$Path, [string[]]$Roots, [string[]]$Excludes = @(
 }
 
 function Test-Settings($Config) {
-    if ($Config.schema -notin 1, 2 -or $Config.displayCode -notmatch '^[A-Z]{3}[A-F0-9]{4}$' -or
+    if ($Config.schema -notin 1, 2, 3 -or $Config.displayCode -notmatch '^[A-Z]{3}[A-F0-9]{4}$' -or
         $Config.displayId -notmatch '^\{[a-f0-9-]{36}\}$' -or
         $Config.log -notmatch '^[A-Z]:\\[^\r\n]+\.log$' -or
         $Config.steam -notmatch '^[A-Z]:\\[^\r\n]+$') { throw 'Invalid profile. Run setup again.' }
     foreach ($key in 'width','height','hz') {
         if ($Config.$key -notmatch '^[1-9][0-9]{0,4}$') { throw "Invalid $key" }
     }
-    foreach ($key in 'audio','focus') {
-        if ($Config.$key -isnot [bool]) { throw "Expected boolean for $key" }
-    }
-    if ($Config.audio -and $Config.sink -notmatch '^\{0\.0\.0\.00000000\}\.\{[a-f0-9-]{36}\}$') { throw 'Invalid playback endpoint' }
+    if ($Config.focus -isnot [bool]) { throw 'Expected boolean for focus' }
+    # 'audio' (per-app routing) existed up to 0.2.x; old profiles may still carry it.
+    if ($null -ne $Config.audio -and $Config.audio -isnot [bool]) { throw 'Expected boolean for audio' }
+    if (($Config.audio -or $Config.sink) -and $Config.sink -notmatch '^\{0\.0\.0\.00000000\}\.\{[a-f0-9-]{36}\}$') { throw 'Invalid playback endpoint' }
     foreach ($root in $Config.extraRoots) {
         if ($root -notmatch '^[A-Z]:\\[^*?\r\n]+$') { throw 'Use absolute game folders without wildcards' }
     }
@@ -96,7 +96,8 @@ function Get-SunshineLines($Config) {
     "dd_manual_refresh_rate = $($Config.hz)"
     'dd_config_revert_on_disconnect = enabled'
     'dd_config_revert_delay = 1500'
-    if ($Config.audio) { "audio_sink = $($Config.sink)" }
+    # Sunshine moves all host audio to this sink while streaming and switches back afterwards.
+    if ($Config.sink) { "audio_sink = $($Config.sink)" }
 }
 
 function Get-ConfigKey([string]$Line) {
@@ -124,10 +125,4 @@ function Test-ConfigApplied([string[]]$Current, [string[]]$Desired) {
     $have = @(Get-ManagedLines $Current | ForEach-Object { ($_ -replace '\s*=\s*', ' = ').Trim() } | Sort-Object)
     $want = @($Desired | ForEach-Object { $_.Trim() } | Sort-Object)
     ($have -join "`n") -eq ($want -join "`n")
-}
-
-function Get-RouteDecision([string]$Current, [string]$Old, [string]$Target, [bool]$Streaming) {
-    if ($Streaming -and $Current -eq $Old -and $Current -ne $Target) { return 'apply' }
-    if (!$Streaming -and $Current -eq $Target -and $Current -ne $Old) { return 'restore' }
-    'keep'
 }

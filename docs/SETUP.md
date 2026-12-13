@@ -19,11 +19,9 @@ Use a normal Windows 11 x64 desktop session with Steam installed. PowerShell 7.4
 
 ## Audio
 
-With streaming disconnected, choose a physical local output as the Windows default for **all** roles. In Setup, enable audio routing and choose an active virtual endpoint dedicated to Sunshine (Steam Streaming Speakers is suggested; Steam's virtual microphone is hidden). Apply the new `audio_sink` and enable Moonlight's **Play audio on host PC** option, or use `--audio-on-host` with Moonlight Qt. If the log shows an automatically selected virtual sink or the default keeps changing, disconnect and turn this feature off.
+Pick a virtual speaker in Setup (Steam Streaming Speakers is suggested; Steam's virtual microphone is hidden). Couchlight writes it to Sunshine as `audio_sink`. While a client is connected, Sunshine makes that speaker the Windows default and streams it, so all PC audio goes to the TV and the PC speakers are silent; after the client disconnects, Sunshine switches back. Leave Moonlight's **Play audio on host PC** off. Choose *Don't set* to leave audio entirely to Sunshine's own defaults.
 
-Windows can briefly change the system default while connecting. The watcher remembers your local defaults while not streaming, applies per-app playback for Steam, Steam web helpers and eligible games, and returns local defaults where Sunshine selected the target. Some audio can briefly play on the other output. Do not rely on audio separation for privacy.
-
-The journal (`routes.json`) is keyed by executable path and records playback roles before changing them. On disconnect, the watcher restores a role only if it still points at the selected endpoint, so manual changes are kept. A process that closed during the stream is restored the next time it runs while not streaming. Applications that pick an audio device internally need their own settings.
+0.2.x could route single games to the TV with per-app playback settings. Some games pick an output device at launch and ignore later changes, so this was removed in 0.3.0. If 0.2.x left an app on the virtual speaker, set it back to *Default* in Windows Settings → Sound → Volume mixer.
 
 ## Display safety net
 
@@ -47,16 +45,16 @@ Run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. If Windows blocks the down
 | unapply | Restore the original values of the managed Sunshine keys (administrator) |
 | run | Watch in the current terminal, one instance per user session |
 | start | Start the watcher in the background |
-| stop | Request a clean stop and restore audio |
+| stop | Request a clean stop |
 | status | Report watcher, Sunshine settings, problems and recent events |
 | install | Start the watcher at sign-in |
-| restore | Stop, retry pending audio restores, restore the display layout if needed |
+| restore | Stop and restore the display layout if needed |
 | uninstall | Restore and remove the sign-in shortcut |
 
 Session detection depends on Sunshine's English `CLIENT CONNECTED` / `CLIENT DISCONNECTED` log lines and assumes one stream at a time. Keep Sunshine logging enabled. The watcher polls about every 1.5 seconds.
 
 ## Rollback
 
-Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). If audio restores remain pending, open each listed game while not streaming and recover again. Run `uninstall` (or turn off start at sign-in) before moving the folder. Use **Restore original Sunshine settings** (`unapply`) and revert Moonlight's host audio option. Disable the extra display in Windows if needed. This tool never removes drivers.
+Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). Run `uninstall` (or turn off start at sign-in) before moving the folder. Use **Restore original Sunshine settings** (`unapply`). Disable the extra display in Windows if needed. This tool never removes drivers.
 
-If the watcher cannot run, remove the Couchlight shortcut from `shell:startup` and use Windows Sound → Volume mixer to return affected apps to Default. Never upload your settings, journal or logs.
+If the watcher cannot run, remove the Couchlight shortcut from `shell:startup` Never upload your settings or logs.

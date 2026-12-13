@@ -1,6 +1,6 @@
 # Verification
 
-Run `pwsh -NoProfile -File .\tests\Test.ps1` on Windows. This compiles the interop sources, builds the control panel off-screen and uses synthetic data in a temporary folder. It does not call the audio setters, move windows, change Sunshine or install a shortcut.
+Run `pwsh -NoProfile -File .\tests\Test.ps1` on Windows. This compiles the interop sources, builds the control panel off-screen and uses synthetic data in a temporary folder. It does not move windows, change Sunshine or install a shortcut.
 
 ## Hardware checklist
 
@@ -9,13 +9,13 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] With no client, both physical monitors keep their layout. Steam launched locally uses local speakers.
 - [ ] Connect via Moonlight. Confirm the virtual screen becomes active without replacing the primary screen. Compare capture resolution and refresh rate in Sunshine's log with the requested mode.
 - [ ] Launch Big Picture and a game. Check controller focus and window placement. Confirm the regular Steam window is left alone.
-- [ ] With audio enabled, play a browser clip and a game. Verify each endpoint by ear. Repeat with audio disabled.
+- [ ] With a virtual speaker selected, play a browser clip and a game while streaming: both are heard on the TV and the PC speakers are silent. After disconnecting, audio returns to the PC speakers.
 - [ ] Turn each physical monitor off and back on. Check stream statistics for sustained frame loss.
 - [ ] Disconnect without quitting the game. Confirm display rollback and local sound. Repeat with the game closed first, then reopen it locally for pending restoration.
 - [ ] Test session resume, network loss, stopping Sunshine and the next sign-in. Record any incomplete restoration.
 - [ ] Open the control panel with `Couchlight.cmd`, run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
 - [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
-- [ ] Open a program listed under Not games during a stream. Confirm it is not moved or rerouted.
+- [ ] Open a program listed under Not games during a stream. Confirm it is not moved.
 - [ ] Stop and uninstall, then use Restore original Sunshine settings. Confirm the shortcut was removed and `sunshine.conf` matches the original values.
 
 A pass for one configuration does not imply a pass for all games or hosts.

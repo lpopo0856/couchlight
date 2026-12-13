@@ -2,38 +2,8 @@
 using System;
 using System.Runtime.InteropServices;
 
-[ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-// Preserve COM slot order. Unused methods are placeholders and must never be invoked.
-interface Policy
-{
-    void Reserved_a();
-    void Reserved_b();
-    void Reserved_c();
-    void Reserved_d();
-    void Reserved_e();
-    void Reserved_f();
-    void Reserved_g();
-    void Reserved_h();
-    void Reserved_i();
-    void Reserved_j();
-    void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
-}
-
 public static class DesktopTools
 {
-    public static void Default(string id, int role)
-    {
-        var obj = (Policy)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")));
-        try
-        {
-            obj.SetDefaultEndpoint(id, role);
-        }
-        finally
-        {
-            Marshal.ReleaseComObject(obj);
-        }
-    }
-
     [DllImport("user32.dll")]
     public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")]

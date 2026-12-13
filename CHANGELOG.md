@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — preview
+
+- **Removed per-app audio routing.** Some games pick an output device at launch and ignore later changes, so game audio could stay on the PC. Setup now has a single *TV audio* choice: Couchlight writes it to Sunshine as `audio_sink`, and Sunshine moves all PC audio to the TV while streaming and switches back after you disconnect.
+- Fixed: turning audio routing off also removed `audio_sink`, so Sunshine streamed a copy of the PC speakers and both played.
+- Fixed: when applying to Sunshine reported an error, the control panel did not restart the watcher it had stopped.
+- Profiles are now schema 3. 0.2 profiles keep working; an old `audio` flag is ignored and a saved virtual speaker is kept. If 0.2.x left an app on the virtual speaker, set it back to *Default* in Windows Volume mixer.
+
 ## 0.2.2 — preview
 
 - Launch focus is more reliable: after connecting, Couchlight keeps trying to bring Steam Big Picture or the game to the front for up to 60 seconds (Sunshine is still switching displays at first), then stops so the PC stays usable.

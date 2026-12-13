@@ -9,7 +9,6 @@ param(
     [ValidateRange(320,16384)][int]$Width=2560,
     [ValidateRange(200,16384)][int]$Height=1440,
     [ValidateRange(1,500)][int]$Hz=60,
-    [switch]$Audio,
     [switch]$Focus,
     [string]$ProfileDir
 )
@@ -67,22 +66,18 @@ if ($Action -eq 'inspect') {
 
 if ($Action -eq 'setup') {
     if (Test-Running) { throw 'Stop the watcher first.' }
-    if ((Test-Path $normal) -or (Read-Journal).Count) { throw 'Run restore first. Audio restores are still pending.' }
     $all = @(Get-Devices $SunshineLog)
     $i = Select-Entry @($all | ForEach-Object {"$($_.friendly_name)  $($_.device_id)"}) 'Select your VIRTUAL display'
     $device = $all[$i]
     $code = Get-DisplayCode $device
     if (@($all | Where-Object {(Get-DisplayCode $_) -eq $code}).Count -ne 1) { throw 'Duplicate EDID codes' }
-    $sink = ''
-    if ($Audio) {
-        Add-Type -Path "$PSScriptRoot\src\Endpoint.cs"
-        $devices = @(Get-Outputs | Where-Object { !$_.Microphone })
-        $i = Select-Entry @($devices | ForEach-Object {"$($_.Name) $($_.Label)$(if ($_.Suggested) {'  (suggested)'})"}) 'Select a virtual playback endpoint for Sunshine'
-        $sink = $devices[$i].Id
-        foreach ($role in 0,1,2) { if ([LivingRoom]::Endpoint($role) -eq $sink) { throw 'Disconnect first and select a different local default playback device.' } }
-    }
+    # Sunshine moves all PC audio to this virtual speaker while streaming (usually Steam Streaming Speakers).
+    $devices = @(Get-Outputs | Where-Object { !$_.Microphone } | Sort-Object { !$_.Suggested }, Name)
+    $labels = @($devices | ForEach-Object {"$($_.Name) $($_.Label)$(if ($_.Suggested) {'  (suggested)'})"}) + "Don't set (Sunshine decides)"
+    $i = Select-Entry $labels 'Select the virtual speaker Sunshine streams from'
+    $sink = if ($i -lt $devices.Count) { $devices[$i].Id } else { '' }
     $cfg = New-BridgeProfile -Device $device -Log $SunshineLog -Steam (Get-SteamPath $SteamPath) -Width $Width -Height $Height -Hz $Hz `
-        -Audio ([bool]$Audio) -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @()
+        -Sink $sink -Focus ([bool]$Focus) -Excludes $script:DefaultExcludes -ExtraRoots @()
     $lines = Get-SunshineLines ([pscustomobject]$cfg)
     Write-Host ($lines -join [Environment]::NewLine)
     if ((Read-Host 'Save local profile and snippet? Type YES') -cne 'YES') { return }
@@ -96,7 +91,6 @@ if ($Action -eq 'status') {
     "Profile: $profileFile (exists: $(Test-Path $profileFile))"
     "Running: $(Test-Running)   Login: $(Test-Path $LinkFile)"
     if (Test-Path $profileFile) { "Sunshine settings: $(Get-ApplyState (Read-Profile))" }
-    "Pending audio restores: $((Read-Journal).Count)"
     if (Test-Path $healthFile) { "Problem: $(Get-Content $healthFile -Raw)" }
     if (Test-Path $eventsFile) { Get-Content $eventsFile -Tail 8 }
     return
@@ -157,9 +151,7 @@ try {
     . "$PSScriptRoot\src\Watcher.ps1"
     if ($Action -eq 'run') { Start-Bridge }
     else {
-        Restore-Routes
         if ($cfg.displaySafety -ne $false) { Restore-SafeLayout -Force | Out-Null }
-        if ($saved.Count -or (Test-Path $normal)) { throw 'Pending audio restores. Open affected apps while offline and retry restore.' }
         if ($Action -eq 'uninstall' -and (Test-Path $LinkFile)) {
             if (!(Test-OwnShortcut $LinkFile)) { throw 'Unexpected shortcut target.' }
             Remove-Item -LiteralPath $LinkFile

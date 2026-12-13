@@ -4,12 +4,12 @@ Suggested slug: `couchlight`
 
 **About**
 
-Windows companion for Sunshine and Moonlight. Move Steam Big Picture and games to a virtual display, split audio, and play on TV with PC monitors off.
+Windows companion for Sunshine and Moonlight. Move Steam Big Picture and games to a virtual display and play on the TV while your PC monitors stay yours.
 
 **Topics** (paste individually into GitHub's About settings)
 
 ```text
-sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-display virtual-display-driver headless-gaming couch-gaming windows-11 powershell csharp audio-routing multi-monitor raspberry-pi remote-play htpc
+sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-display virtual-display-driver headless-gaming couch-gaming windows-11 powershell csharp multi-monitor raspberry-pi remote-play htpc
 ```
 
 ## Releasing
@@ -17,7 +17,7 @@ sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-d
 Releases are built by GitHub Actions (`.github/workflows/release.yml`), never by hand:
 
 1. Set `$BridgeVersion` in `src/Common.ps1` and add a `## <version>` section to `CHANGELOG.md`. Commit and push to `main`.
-2. Tag and push: `git tag v0.2.2-preview` then `git push origin v0.2.2-preview`.
+2. Tag and push: `git tag v0.3.0-preview` then `git push origin v0.3.0-preview`.
 3. The workflow runs the tests, checks the tag matches the version, builds `Couchlight-v<version>.zip` from the tagged commit with `git archive`, writes `SHA256SUMS.txt`, and creates the release with the changelog section as notes. Tags containing `-` (for example `-preview`) are marked Pre-release.
 
 ## 發佈前檢查
@@ -31,6 +31,6 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`), never by
 
 ## 建議關鍵字
 
-Sunshine Moonlight 串流、Steam 大螢幕模式、Windows 虛擬顯示器、關螢幕玩遊戲、樹莓派客廳遊戲主機、音訊分流、手把操作、多螢幕串流、headless Steam streaming、Moonlight audio routing、Windows virtual monitor。
+Sunshine Moonlight 串流、Steam 大螢幕模式、Windows 虛擬顯示器、關螢幕玩遊戲、樹莓派客廳遊戲主機、手把操作、多螢幕串流、headless Steam streaming、Windows virtual monitor。
 
 [GitHub topics guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics)

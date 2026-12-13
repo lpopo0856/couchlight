@@ -1,5 +1,5 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.2.2-preview'
+$script:BridgeVersion = '0.3.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
@@ -15,8 +15,6 @@ function Initialize-BridgePaths([string]$Dir) {
     }
     $script:homeDir = $Dir
     $script:profileFile = Join-Path $Dir 'settings.json'
-    $script:journal = Join-Path $Dir 'routes.json'
-    $script:normal = Join-Path $Dir 'outputs.json'
     $script:stopFile = Join-Path $Dir 'stop.request'
     $script:healthFile = Join-Path $Dir 'health.txt'
     $script:sessionFlag = Join-Path $Dir 'session.flag'
@@ -53,12 +51,6 @@ function Read-Profile {
     $cfg = Get-Content -LiteralPath $script:profileFile -Raw | ConvertFrom-Json
     Test-Settings $cfg
     $cfg
-}
-
-function Read-Journal {
-    if (!(Test-Path -LiteralPath $script:journal)) { return @{} }
-    $j = Get-Content -LiteralPath $script:journal -Raw | ConvertFrom-Json -AsHashtable
-    if ($j) { $j } else { @{} }
 }
 
 # Active playback endpoints. Steam's virtual microphone also registers a render endpoint; flag it.
@@ -101,13 +93,12 @@ function Get-SunshineConf([string]$Log) { Join-Path (Split-Path $Log -Parent) 's
 
 function New-BridgeProfile {
     param($Device, [string]$Log, [string]$Steam, [int]$Width, [int]$Height, [int]$Hz,
-          [bool]$Audio, [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true)
+          [string]$Sink, [bool]$Focus, [string[]]$Excludes, [string[]]$ExtraRoots, [bool]$DisplaySafety = $true)
     $code = Get-DisplayCode $Device
     if (!$Steam -or !(Test-Path -LiteralPath (Join-Path $Steam 'steam.exe'))) { throw 'Steam was not found. Pass -SteamPath with your Steam installation folder.' }
-    if ($Audio -and !$Sink) { throw 'Select a playback device for Sunshine.' }
     $cfg = [ordered]@{
-        schema = 2; log = $Log; steam = $Steam; displayCode = $code; displayId = $Device.device_id
-        width = $Width; height = $Height; hz = $Hz; audio = $Audio; sink = $(if ($Audio) { $Sink } else { '' })
+        schema = 3; log = $Log; steam = $Steam; displayCode = $code; displayId = $Device.device_id
+        width = $Width; height = $Height; hz = $Hz; sink = $Sink
         focus = $Focus; extraRoots = @($ExtraRoots | Where-Object { $_ }); excludes = @($Excludes | Where-Object { $_ })
         displaySafety = $DisplaySafety
     }
