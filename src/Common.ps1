@@ -17,6 +17,12 @@ function Initialize-BridgePaths([string]$Dir) {
     $script:sessionFlag = Join-Path $Dir 'session.flag'
     $script:eventsFile = Join-Path $Dir 'events.log'
     $script:originalConf = Join-Path $Dir 'sunshine-original.conf'
+    # One watcher per profile. The default profile keeps the original name; other folders (tests, -ProfileDir) get their own.
+    $real = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LivingRoomBridge'
+    $script:MutexName = if ($Dir -eq $real) { 'Local\LivingRoomBridge-v1' } else {
+        $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Dir.ToLowerInvariant()))).Substring(0, 12)
+        "Local\LivingRoomBridge-v1-$hash"
+    }
 }
 
 function Get-PwshPath { Join-Path $PSHOME 'pwsh.exe' }
