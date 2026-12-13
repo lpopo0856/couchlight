@@ -4,7 +4,7 @@
 
 **电脑照常用，游戏在电视上玩。** 这个 Windows 小工具配合 Sunshine、Moonlight 和虚拟显示器，把 Steam 大屏幕模式和游戏送到电视，桌面留在原来的显示器上；串流时由 Sunshine 把电脑的声音送到电视。
 
-当前为 **v0.6.0 预览版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免费，缺少时会协助安装）。树莓派只是其中一种 Moonlight 客户端。
+当前为 **v0.6.1 预览版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免费，缺少时会协助安装）。树莓派只是其中一种 Moonlight 客户端。
 
 ## 开始使用
 

@@ -4,7 +4,7 @@
 
 **PC는 평소처럼 쓰면서 Steam 게임은 TV에서.** 이 Windows 도구는 Sunshine, Moonlight, 가상 디스플레이와 함께 Steam Big Picture와 게임을 TV로 보내고, 바탕 화면은 원래 모니터에 그대로 둡니다. 스트리밍 중에는 Sunshine이 PC 소리를 TV로 보냅니다.
 
-현재 **v0.6.0 미리 보기**입니다. Windows 11 x64, Steam, Sunshine, PowerShell 7.4 이상(무료, 없으면 설치를 안내합니다)이 필요합니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
+현재 **v0.6.1 미리 보기**입니다. Windows 11 x64, Steam, Sunshine, PowerShell 7.4 이상(무료, 없으면 설치를 안내합니다)이 필요합니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
 
 ## 시작하기
 

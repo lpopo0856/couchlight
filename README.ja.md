@@ -4,7 +4,7 @@
 
 **PC はいつも通り使いながら、Steam のゲームはテレビで。** この Windows ツールは Sunshine、Moonlight、仮想ディスプレイと組み合わせて、Steam Big Picture とゲームをテレビに送り、デスクトップは手元のモニターに残します。ストリーミング中は Sunshine が PC の音声をテレビに送ります。
 
-現在 **v0.6.0 プレビュー版** です。Windows 11 x64、Steam、Sunshine、PowerShell 7.4 以降（無料。なければインストールを案内します）が必要です。Raspberry Pi は Moonlight クライアントの一例です。
+現在 **v0.6.1 プレビュー版** です。Windows 11 x64、Steam、Sunshine、PowerShell 7.4 以降（無料。なければインストールを案内します）が必要です。Raspberry Pi は Moonlight クライアントの一例です。
 
 ## はじめに
 

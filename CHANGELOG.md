@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 — preview
+
+- Fixed: the 0.6.0 package left out the translation files (`lang/*.json`), so the interface showed internal names instead of text. Use 0.6.1 instead of 0.6.0.
+
 ## 0.6.0 — preview
 
 - **Five languages:** English, 繁體中文 (Traditional Chinese), 简体中文 (Simplified Chinese), 日本語 (Japanese) and 한국어 (Korean) for the control panel, dialogs, PIN window, tray menu, admin window and error messages. Couchlight follows the Windows display language (Traditional Chinese for Taiwan, Hong Kong and Macao; Simplified Chinese for other Chinese locales; English for anything else).

@@ -1,6 +1,8 @@
 # Local profiles, credentials, diagnostics, archives
 *.json
 *.json.*
+# Translations ship with the app
+!lang/*.json
 *.log
 *.log.*
 *.conf
