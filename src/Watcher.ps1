@@ -205,19 +205,17 @@ function Start-Bridge {
             $dest=if($game){$game}else{$big}
             if($cfg.focus -and $dest){
                 $handle=$dest.MainWindowHandle
-                if($previous -ne $handle){$previous=$handle;$tries=0}
-                if($tries -lt 4){
+                # Right after connecting, Sunshine is still switching displays; keep trying for a minute,
+                # then leave focus alone so the PC stays usable.
+                if($previous -ne $handle){$previous=$handle;$focusUntil=(Get-Date).AddSeconds(60);$focusState='trying'}
+                if($focusState -eq 'trying'){
                     if([FocusCheck]::IsIconic($handle)){[void][FocusCheck]::ShowWindowAsync($handle,9)}
-                    if([FocusCheck]::GetForegroundWindow() -ne $handle){
-                        [void][FocusCheck]::SetForegroundWindow($handle)
-                        if([FocusCheck]::GetForegroundWindow() -ne $handle){
-                            $ws=New-Object -ComObject WScript.Shell
-                            [void]$ws.AppActivate([int]$dest.Id)
-                        }
+                    if([FocusCheck]::Force($handle)){Write-Status "Focus acquired: $($dest.Name)";$focusState='done'}
+                    elseif((Get-Date) -gt $focusUntil){
+                        $fgName=(Get-Process -Id ([FocusCheck]::ForegroundProcessId()) -ErrorAction SilentlyContinue).Name
+                        Write-Status "Windows declined focus (foreground: $(if($fgName){$fgName}else{'unknown'}))"
+                        $focusState='declined'
                     }
-                    $tries++
-                    if([FocusCheck]::GetForegroundWindow() -eq $handle){Write-Status "Focus acquired: $($dest.Name)";$tries=4}
-                    elseif($tries -eq 4){Write-Status 'Windows declined focus'}
                 }
             }
         }

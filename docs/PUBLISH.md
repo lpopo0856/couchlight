@@ -17,7 +17,7 @@ sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-d
 Releases are built by GitHub Actions (`.github/workflows/release.yml`), never by hand:
 
 1. Set `$BridgeVersion` in `src/Common.ps1` and add a `## <version>` section to `CHANGELOG.md`. Commit and push to `main`.
-2. Tag and push: `git tag v0.2.1-preview` then `git push origin v0.2.1-preview`.
+2. Tag and push: `git tag v0.2.2-preview` then `git push origin v0.2.2-preview`.
 3. The workflow runs the tests, checks the tag matches the version, builds `Couchlight-v<version>.zip` from the tagged commit with `git archive`, writes `SHA256SUMS.txt`, and creates the release with the changelog section as notes. Tags containing `-` (for example `-preview`) are marked Pre-release.
 
 ## 發佈前檢查

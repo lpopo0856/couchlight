@@ -120,5 +120,35 @@ public static class FocusCheck
     public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")]
     public static extern bool ShowWindowAsync(IntPtr h, int cmd);
+
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    public static uint ForegroundProcessId() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+    [DllImport("user32.dll")] static extern uint SendInput(uint count, Input[] inputs, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Input { public uint type; public MouseInput mi; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MouseInput { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+
+    // Windows only lets the process that received the last input take the foreground.
+    // A background watcher first injects a zero-distance mouse move (no visible effect), then,
+    // if that is not enough, joins the foreground thread's input queue for the switch.
+    public static bool Force(IntPtr h)
+    {
+        if (GetForegroundWindow() == h) return true;
+        var move = new Input[] { new Input { type = 0, mi = new MouseInput { flags = 0x0001 } } };
+        SendInput(1, move, Marshal.SizeOf(typeof(Input)));
+        if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
+        uint self = GetCurrentThreadId();
+        uint fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+        bool joined = fg != 0 && fg != self && AttachThreadInput(self, fg, true);
+        try { BringWindowToTop(h); SetForegroundWindow(h); }
+        finally { if (joined) AttachThreadInput(self, fg, false); }
+        return GetForegroundWindow() == h;
+    }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 — preview
+
+- Launch focus is more reliable: after connecting, Couchlight keeps trying to bring Steam Big Picture or the game to the front for up to 60 seconds (Sunshine is still switching displays at first), then stops so the PC stays usable.
+- Uses input-queue attachment when Windows refuses a plain focus change, and logs which program kept the foreground if focus still fails.
+
 ## 0.2.1 — preview
 
 - Renamed from LivingRoom Bridge to **Couchlight**: `Couchlight.cmd`, `Couchlight.ps1`, `Couchlight.lnk` shortcuts and the `%LOCALAPPDATA%\Couchlight` profile folder.
