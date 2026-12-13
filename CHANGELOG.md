@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 — preview
+
+- Consistent names for the same actions. Both control-panel sections now show *Status* and *Start with Windows* and use the same buttons: *Start* / *Stop* and *Turn on / Turn off start with Windows*.
+- Command line: `sunshine-auto` / `sunshine-manual` from 0.3.3 are now `sunshine-autostart-on` / `sunshine-autostart-off`, matching the new `autostart-on` / `autostart-off` for Couchlight itself (`install` still works).
+
 ## 0.3.3 — preview
 
 - The control panel can start and stop Sunshine, and choose whether Sunshine starts with Windows (`sunshine-start`, `sunshine-stop`, `sunshine-auto`, `sunshine-manual`; administrator approval each time). With Sunshine set to start manually, Moonlight cannot connect until you start it.

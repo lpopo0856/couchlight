@@ -118,8 +118,8 @@ function Get-SunshineServiceChange([string]$Action) {
     switch ($Action) {
         'sunshine-start'  { @{ Kind = 'state'; Value = 'Running' } }
         'sunshine-stop'   { @{ Kind = 'state'; Value = 'Stopped' } }
-        'sunshine-auto'   { @{ Kind = 'startup'; Value = 'Automatic' } }
-        'sunshine-manual' { @{ Kind = 'startup'; Value = 'Manual' } }
+        'sunshine-autostart-on'  { @{ Kind = 'startup'; Value = 'Automatic' } }
+        'sunshine-autostart-off' { @{ Kind = 'startup'; Value = 'Manual' } }
         default { throw "Unknown Sunshine action: $Action" }
     }
 }

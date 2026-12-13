@@ -159,7 +159,7 @@ function Show-SetupDialog {
             }
         } finally {
             # Always bring a previously running watcher back, even if saving or applying failed.
-            if ($wasRunning -or (Show-Message (T '要現在啟動監控，並在每次登入 Windows 時自動啟動嗎？' 'Start the watcher now and at every Windows sign-in?') 'Question' 'YesNo') -eq 'Yes') {
+            if ($wasRunning -or (Show-Message (T '要現在啟動 Couchlight，並開啟開機自動啟動嗎？' 'Start Couchlight now and turn on start with Windows?') 'Question' 'YesNo') -eq 'Yes') {
                 if (!(Test-Path $script:LinkFile)) { New-BridgeShortcut $script:LinkFile 'run' }
                 if (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
             }
@@ -176,7 +176,7 @@ function Update-BridgeStatus {
         $cfg = try { Read-Profile } catch { $script:ProfileError = $_.Exception.Message; $null }
         $running = Test-Running
         $script:BtnToggle.Enabled = [bool]$cfg -or $running
-        $script:BtnToggle.Text = if ($running) { T '停止監控' 'Stop watcher' } else { T '啟動監控' 'Start watcher' }
+        $script:BtnToggle.Text = if ($running) { T '停止' 'Stop' } else { T '啟動' 'Start' }
         $script:BtnSetup.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($cfg) { [Drawing.FontStyle]::Regular } else { [Drawing.FontStyle]::Bold }))
 
         if (!$cfg) {
@@ -194,10 +194,10 @@ function Update-BridgeStatus {
         elseif ($svc) { Set-Row 'sun' "$($svc.Status)" $c.Amber }
         else { Set-Row 'sun' (T '找不到' 'Not found') $c.Red }
         $script:BtnSun.Enabled = [bool]$svc; $script:BtnSunAuto.Enabled = [bool]$svc
-        $script:BtnSun.Text = if ($proc -or ($svc -and $svc.Status -ne 'Stopped')) { T '停止 Sunshine' 'Stop Sunshine' } else { T '啟動 Sunshine' 'Start Sunshine' }
+        $script:BtnSun.Text = if ($proc -or ($svc -and $svc.Status -ne 'Stopped')) { T '停止' 'Stop' } else { T '啟動' 'Start' }
         $sunAuto = $svc -and $svc.StartType -eq 'Automatic'
-        if ($svc) { Set-Row 'sunauto' $(if ($sunAuto) { T '是' 'Yes' } else { T '否（串流前請按「啟動 Sunshine」）' 'No (click Start Sunshine before streaming)' }) $(if ($sunAuto) { $c.Green } else { $c.Gray }) } else { Set-Row 'sunauto' '—' $c.Gray }
-        $script:BtnSunAuto.Text = if ($sunAuto) { T '不隨 Windows 啟動' 'Don''t start with Windows' } else { T '隨 Windows 啟動' 'Start with Windows' }
+        if ($svc) { Set-Row 'sunauto' $(if ($sunAuto) { T '開啟' 'On' } else { T '關閉（串流前請在 Sunshine 區按「啟動」）' 'Off (click Start in the Sunshine section before streaming)' }) $(if ($sunAuto) { $c.Green } else { $c.Gray }) } else { Set-Row 'sunauto' '—' $c.Gray }
+        $script:BtnSunAuto.Text = if ($sunAuto) { T '關閉開機自動啟動' 'Turn off start with Windows' } else { T '開啟開機自動啟動' 'Turn on start with Windows' }
 
         $script:BtnApply.Visible = $false
         if ($cfg) {
@@ -224,8 +224,8 @@ function Update-BridgeStatus {
         } else { Set-Row 'audio' (T '由 Sunshine 決定' 'Sunshine decides') $c.Gray }
 
         $auto = Test-Path $script:LinkFile
-        Set-Row 'auto' $(if ($auto) { T '是' 'Yes' } else { T '否' 'No' }) $(if ($auto) { $c.Green } else { $c.Gray })
-        $script:BtnAuto.Text = if ($auto) { T '登入時不啟動' 'Don''t start at sign-in' } else { T '登入時啟動' 'Start at sign-in' }
+        Set-Row 'auto' $(if ($auto) { T '開啟' 'On' } else { T '關閉' 'Off' }) $(if ($auto) { $c.Green } else { $c.Gray })
+        $script:BtnAuto.Text = if ($auto) { T '關閉開機自動啟動' 'Turn off start with Windows' } else { T '開啟開機自動啟動' 'Turn on start with Windows' }
         $script:BtnAuto.Enabled = [bool]$cfg
 
         $problem = if (Test-Path $script:healthFile) { (Get-Content $script:healthFile -Raw).Trim() } else { '' }
@@ -275,12 +275,12 @@ function New-BridgeWindow {
     }
 
     $cl = New-Section 'Couchlight' (T '把遊戲搬到電視、讓手把有反應、斷線後還原螢幕。' 'Moves games to the TV, brings them to the front, restores your screens afterwards.') @(
-        @('watch', (T '監控程式' 'Watcher')), @('auto', (T '登入時啟動' 'Start at sign-in')),
+        @('watch', (T '狀態' 'Status')), @('auto', (T '開機自動啟動' 'Start with Windows')),
         @('stream', (T '串流' 'Streaming')), @('vdd', (T '虛擬螢幕' 'Virtual display')), @('health', (T '問題' 'Problems')))
     $script:BtnToggle = New-Button '…' {
         Invoke-WithWait {
             if (Test-Running) {
-                $msg = if (Test-Path $script:sessionFlag) { T '正在串流。停止監控不會中斷串流，但之後開的遊戲不會再自動移到電視。確定停止？' 'A stream is active. Stopping keeps the stream running, but games launched afterwards are no longer moved to the TV. Stop?' } else { T '停止監控？' 'Stop the watcher?' }
+                $msg = if (Test-Path $script:sessionFlag) { T '正在串流。停止 Couchlight 不會中斷串流，但之後開的遊戲不會再自動移到電視。確定停止？' 'A stream is active. Stopping Couchlight keeps the stream running, but games launched afterwards are no longer moved to the TV. Stop?' } else { T '停止 Couchlight？' 'Stop Couchlight?' }
                 if ((Show-Message $msg 'Question' 'OKCancel') -ne 'OK') { return }
                 Stop-Bridge
             } elseif (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
@@ -296,15 +296,15 @@ function New-BridgeWindow {
     } $cl
     $script:BtnSetup = New-Button (T '設定…' 'Setup…') { Show-SetupDialog; Update-BridgeStatus } $cl
     New-Button (T '救援還原' 'Recover') {
-        if ((Show-Message (T '會停止監控，並在虛擬螢幕仍啟用時還原本機螢幕排列。請先從 Moonlight 斷線。繼續？' 'Stops the watcher and, if the virtual display is still active, restores the local display layout. Disconnect Moonlight first. Continue?') 'Warning' 'OKCancel') -ne 'OK') { return }
+        if ((Show-Message (T '會停止 Couchlight，並在虛擬螢幕仍啟用時還原本機螢幕排列。請先從 Moonlight 斷線。繼續？' 'Stops Couchlight and, if the virtual display is still active, restores the local display layout. Disconnect Moonlight first. Continue?') 'Warning' 'OKCancel') -ne 'OK') { return }
         Invoke-WithWait {
             $r = Invoke-BridgeCli @('restore')
-            if ($r.Ok) { Show-Message (T '已還原。監控已停止，按「啟動監控」可重新開始。' 'Restored. The watcher is stopped; click Start watcher to resume.') | Out-Null } else { throw $r.Err }
+            if ($r.Ok) { Show-Message (T '已還原。Couchlight 已停止，在 Couchlight 區按「啟動」可重新開始。' 'Restored. Couchlight is stopped; click Start in the Couchlight section to resume.') | Out-Null } else { throw $r.Err }
         }
     } $cl | Out-Null
 
     $sn = New-Section 'Sunshine' (T '串流伺服器，Moonlight 連的就是它。這裡的操作都需要管理員權限。' 'The streaming server Moonlight connects to. These actions need administrator approval.') @(
-        @('sun', (T '狀態' 'Status')), @('sunauto', (T '隨 Windows 啟動' 'Start with Windows')),
+        @('sun', (T '狀態' 'Status')), @('sunauto', (T '開機自動啟動' 'Start with Windows')),
         @('conf', (T 'Couchlight 設定' 'Couchlight settings')), @('audio', (T '電視音訊' 'TV audio')))
     $script:BtnSun = New-Button '…' {
         $svc = Get-Service SunshineService -ErrorAction SilentlyContinue
@@ -317,10 +317,10 @@ function New-BridgeWindow {
     } $sn
     $script:BtnSunAuto = New-Button '…' {
         $auto = (Get-Service SunshineService -ErrorAction SilentlyContinue).StartType -eq 'Automatic'
-        $msg = if ($auto) { T 'Sunshine 不再隨 Windows 啟動。要串流前請先在這裡按「啟動 Sunshine」，否則 Moonlight 連不上。需要管理員權限。繼續？' 'Sunshine will no longer start with Windows. Click Start Sunshine here before streaming, or Moonlight cannot connect. Needs administrator approval. Continue?' }
-               else { T '讓 Sunshine 隨 Windows 啟動？需要管理員權限。' 'Start Sunshine with Windows? Needs administrator approval.' }
+        $msg = if ($auto) { T '關閉 Sunshine 的開機自動啟動？之後要串流前，請先在 Sunshine 區按「啟動」，否則 Moonlight 連不上。需要管理員權限。' 'Turn off start with Windows for Sunshine? Before streaming, click Start in the Sunshine section, or Moonlight cannot connect. Needs administrator approval.' }
+               else { T '開啟 Sunshine 的開機自動啟動？需要管理員權限。' 'Turn on start with Windows for Sunshine? Needs administrator approval.' }
         if ((Show-Message $msg 'Question' 'OKCancel') -ne 'OK') { return }
-        Invoke-WithWait { $r = Invoke-BridgeCli @($(if ($auto) { 'sunshine-manual' } else { 'sunshine-auto' })); if (!$r.Ok) { throw $r.Err } }
+        Invoke-WithWait { $r = Invoke-BridgeCli @($(if ($auto) { 'sunshine-autostart-off' } else { 'sunshine-autostart-on' })); if (!$r.Ok) { throw $r.Err } }
     } $sn
     $script:BtnApply = New-Button (T '套用 Couchlight 設定' 'Apply Couchlight settings') {
         if ((Show-Message (T '會備份並修改 Sunshine 設定、重新啟動 Sunshine（會中斷串流），需要管理員權限。繼續？' 'Backs up and updates Sunshine''s settings, then restarts Sunshine (ends any stream). Needs administrator approval. Continue?') 'Question' 'OKCancel') -ne 'OK') { return }

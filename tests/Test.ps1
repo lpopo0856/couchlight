@@ -70,7 +70,7 @@ $v1=$cfg.Clone(); $v1.schema=1; $v1.audio=$true; $v1.Remove('excludes'); $v1.Rem
 Test-Settings $v1; Check $true 'Accepts v0.1 profile'
 
 # Sunshine service actions
-Check ((Get-SunshineServiceChange 'sunshine-manual').Value -eq 'Manual' -and (Get-SunshineServiceChange 'sunshine-auto').Value -eq 'Automatic') 'Sunshine startup choices'
+Check ((Get-SunshineServiceChange 'sunshine-autostart-off').Value -eq 'Manual' -and (Get-SunshineServiceChange 'sunshine-autostart-on').Value -eq 'Automatic') 'Sunshine startup choices'
 Check ((Get-SunshineServiceChange 'sunshine-start').Value -eq 'Running' -and (Get-SunshineServiceChange 'sunshine-stop').Kind -eq 'state') 'Sunshine start and stop'
 $blocked=$false; try {Get-SunshineServiceChange 'sunshine-delete'} catch {$blocked=$true}; Check $blocked 'Unknown Sunshine action rejected'
 

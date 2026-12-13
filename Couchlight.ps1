@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','sunshine-start','sunshine-stop','sunshine-auto','sunshine-manual')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -152,7 +152,17 @@ if ($Action -eq 'start') {
     return
 }
 
-if ($Action -eq 'install') {
+if ($Action -eq 'autostart-off') {
+    if (Test-Path $LinkFile) {
+        if (!(Test-OwnShortcut $LinkFile)) { throw 'Unexpected shortcut target.' }
+        Remove-Item -LiteralPath $LinkFile
+    }
+    'Couchlight no longer starts with Windows.'
+    return
+}
+
+if ($Action -in 'install','autostart-on') {
+    if ($Action -eq 'autostart-on' -and (Test-Path $LinkFile)) { 'Couchlight already starts with Windows.'; return }
     if (Test-Path $LinkFile) { throw 'Login shortcut already exists.' }
     New-BridgeShortcut $LinkFile 'run'
     "Starts at next sign-in. To start now run: pwsh -File .\Couchlight.ps1 start"

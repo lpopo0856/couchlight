@@ -43,8 +43,9 @@ Run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. If Windows blocks the down
 | preview | Print the generated Sunshine settings |
 | apply | Back up and write the settings to Sunshine, restart it (administrator) |
 | unapply | Restore the original values of the managed Sunshine keys (administrator) |
+| autostart-on / autostart-off | Turn Couchlight's start with Windows on or off (`install` still works) |
 | sunshine-start / sunshine-stop | Start or stop the Sunshine service (administrator) |
-| sunshine-auto / sunshine-manual | Start Sunshine with Windows, or only when you start it (administrator) |
+| sunshine-autostart-on / sunshine-autostart-off | Turn Sunshine's start with Windows on or off (administrator) |
 | run | Watch in the current terminal, one instance per user session |
 | start | Start the watcher in the background |
 | stop | Request a clean stop |
