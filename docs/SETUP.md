@@ -6,7 +6,7 @@ Most people only need the control panel (installed with the MSI, opened from the
 
 Use a normal Windows 11 x64 desktop session with Steam installed. The MSI includes PowerShell 7 and installs into `%LOCALAPPDATA%\Programs\Couchlight`, which only your account can modify. The ZIP needs PowerShell 7.4 or later (`Couchlight.cmd` offers `winget install Microsoft.PowerShell` when it is missing); keep it in a fixed folder that other users cannot modify. Do not run two copies of the watcher.
 
-1. Confirm a working Sunshine / Moonlight pair. Install a signed virtual display driver separately and verify its signature, publisher and release hash. Enable a single virtual display whose EDID differs from every other display, and confirm the desired resolution and refresh rate are supported.
+1. Have Sunshine, one EDID-capable virtual display driver and (for controllers) ViGEmBus installed — **Required programs…** installs whichever is missing (see below), or install them yourself. Enable a single virtual display whose EDID differs from every other display, and confirm the desired resolution and refresh rate are supported.
 2. In Windows Display settings disconnect just the virtual display, leaving the driver installed. Restart Sunshine and confirm its log lists the virtual display even while inactive. If it is absent, stop here. Never select a physical monitor as a substitute.
 3. Run **Setup…** in the UI, or `inspect` then `setup` on the command line. Both read the display inventory from Sunshine's English log and reject duplicate EDID codes. Command-line options `-SunshineLog 'D:\Tools\Sunshine\config\sunshine.log'` and `-SteamPath 'D:\Steam'` cover nonstandard locations.
 4. Setup writes `settings.json` and `sunshine-snippet.txt` to `%LOCALAPPDATA%\Couchlight`. **Apply to Sunshine** (or `apply`) then, with administrator approval:
@@ -16,6 +16,22 @@ Use a normal Windows 11 x64 desktop session with Steam installed. The MSI includ
    It does nothing when Sunshine already has the same values. `unapply` (or **Restore original Sunshine settings** in Setup) puts the original values of those keys back.
 5. Match Moonlight's resolution and refresh rate and enable game optimization. If the client's screen does not run at exactly 60 Hz (a TV's 1440p mode is often 59.95 Hz), use its real rate with up to three decimals, and add the same mode to the virtual display driver; otherwise a frame is dropped every few seconds to minutes. Start the watcher while not streaming, then connect. The watcher finds the virtual display by EDID rather than Windows display number. Sunshine must support `ensure_active` and `dd_config_revert_on_disconnect`. If games keep listing only the PC monitor's resolutions, turn on *Make the TV the main screen while streaming* (`ensure_primary`); the taskbar and new windows then follow the TV until you disconnect.
 6. **Not games** (`excludes` in settings.json) lists folder names directly under a Steam library's `steamapps\common`, or full paths of folders or executables. Defaults: `wallpaper_engine`, `SteamVR`, `Steamworks Shared`, `Steam Controller Configs`. To include non-Steam games, add absolute folders containing only games to `extraRoots`. Restart the watcher after editing settings.json by hand; the UI does this for you.
+
+## Required programs
+
+Couchlight works with [Sunshine](https://github.com/SunshineStream/Sunshine), the [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (VDD) and [ViGEmBus](https://github.com/nefarius/ViGEmBus). It bundles none of them. **Required programs…** in the control panel (opened by itself the first time something is missing) or `components-install` downloads the missing ones:
+
+| Program | Pinned release | Installed how | Licence |
+|---|---|---|---|
+| Sunshine | 2026.914.233613, `Sunshine-Windows-AMD64-installer.msi` | `msiexec /i … /qn /norestart` | GPL-3.0 |
+| VDD | 26.12.3, `VirtualDisplayDriver-x64.Driver.Only.zip` | creates the root device `Root\MttVDD` and installs `MttVDD.inf` (like `devcon install`); copies `vdd_settings.xml` to `C:\VirtualDisplayDriver` unless one is there | MIT |
+| ViGEmBus | 1.22.0, `ViGEmBus_1.22.0_x64_x86_arm64.exe` | `/exenoui /qn /norestart` | BSD-3-Clause |
+
+- Each file comes from the project's GitHub release URL written into `src/Components.ps1`, is cached in `%LOCALAPPDATA%\Couchlight\downloads`, and must match its SHA-256 and the publisher's Authenticode signature (Sunshine: David Lane / LizardByte, VDD: SignPath Foundation on `MttVDD.cat` and `MttVDD.dll`, ViGEmBus: Nefarius Software Solutions). The elevated step copies it to a folder under `%WINDIR%\Temp` and checks it again before running it.
+- Programs already present are detected and never reinstalled or changed.
+- One administrator approval installs everything. When Couchlight installs Sunshine, the same step sets Sunshine's admin login (`couchlight`, random password) and restarts it; it also restarts Sunshine after adding VDD. If Windows wants a restart, the panel says so.
+- What Couchlight installed is recorded in `%LOCALAPPDATA%\Couchlight\components-owned.json` (Windows Installer product code and install date, or the VDD device instance and driver package). Only those are ever offered for removal: from **Remove what Couchlight installed…**, `components-remove`, or when the Couchlight MSI is uninstalled with a user interface. A program the user installed — or removed and reinstalled later — is not listed. The removal runs after the Couchlight uninstall ends, with its own administrator approval; a silent uninstall (`/qn`) does not ask and removes nothing. Log: `components.log`.
+- A new Couchlight version may pin newer releases; installed copies are not upgraded automatically.
 
 ## Audio
 
@@ -37,7 +53,7 @@ In the Couchlight folder run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. I
 
 ### Installer
 
-The MSI (`installer/Build-Msi.ps1`, WiX Toolset) installs per user into `%LOCALAPPDATA%\Programs\Couchlight` with PowerShell 7 (official ZIP, hash-pinned and signature-checked at build time), `Couchlight.exe`, a Start-menu shortcut and a desktop shortcut (`msiexec /i Couchlight-….msi DESKTOPSHORTCUT=0` skips it). Before replacing or removing files it closes Couchlight (`Couchlight.exe shutdown`); after an install or upgrade it restarts the watcher if Couchlight starts with Windows (`resume`). Uninstalling also removes Couchlight's own start-with-Windows shortcut and keeps `%LOCALAPPDATA%\Couchlight`. When an installed copy opens, it repoints start-with-Windows and desktop shortcuts made by a ZIP copy to `Couchlight.exe`.
+The MSI (`installer/Build-Msi.ps1`, WiX Toolset) installs per user into `%LOCALAPPDATA%\Programs\Couchlight` with PowerShell 7 (official ZIP, hash-pinned and signature-checked at build time), `Couchlight.exe`, a Start-menu shortcut and a desktop shortcut (`msiexec /i Couchlight-….msi DESKTOPSHORTCUT=0` skips it). Before replacing or removing files it closes Couchlight (`Couchlight.exe shutdown`); after an install or upgrade it restarts the watcher if Couchlight starts with Windows (`resume`). Uninstalling also removes Couchlight's own start-with-Windows shortcut, offers to remove the programs Couchlight installed (see Required programs) and keeps `%LOCALAPPDATA%\Couchlight`. When an installed copy opens, it repoints start-with-Windows and desktop shortcuts made by a ZIP copy to `Couchlight.exe`.
 
 | Command | Effect |
 |---|---|
@@ -64,6 +80,10 @@ The MSI (`installer/Build-Msi.ps1`, WiX Toolset) installs per user into `%LOCALA
 | admin | Open Sunshine's admin page in Couchlight's window |
 | shutdown | Close every Couchlight window and the watcher of this copy (used by the installer) |
 | resume | Start the watcher if Couchlight starts with Windows (used by the installer) |
+| components | Show whether Sunshine, VDD and ViGEmBus are installed, and which ones Couchlight installed |
+| components-install | Download, verify and install the missing ones (`-Only sunshine,vdd,vigembus` picks; administrator) |
+| components-remove | Remove the programs Couchlight installed (administrator) |
+| components-uninstall-prompt | Ask whether to remove them (used by the installer on uninstall) |
 
 Session detection depends on Sunshine's English `CLIENT CONNECTED` / `CLIENT DISCONNECTED` log lines and assumes one stream at a time. Keep Sunshine logging enabled. The watcher polls about every 1.5 seconds.
 

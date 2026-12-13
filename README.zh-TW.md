@@ -4,16 +4,17 @@
 
 **電腦照常用，遊戲在電視上玩。** 這個 Windows 小工具配合 Sunshine、Moonlight 和虛擬螢幕，把 Steam 大螢幕模式和遊戲送到電視，桌面留在原本的螢幕上；串流時由 Sunshine 把電腦的聲音送到電視。
 
-目前為 **v0.7.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine；PowerShell 7 已內附。樹莓派只是其中一種 Moonlight 客戶端。
+目前為 **v0.8.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine；PowerShell 7 已內附。樹莓派只是其中一種 Moonlight 客戶端。
 
 ## 開始使用
 
-1. 安裝 [Sunshine](https://github.com/SunshineStream/Sunshine)，用 [Moonlight](https://moonlight-stream.org/) 完成配對，確認一般串流正常。
-2. 安裝**一台**支援 EDID 的虛擬螢幕，例如已簽署的 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)，然後重新啟動 Sunshine。
-3. 從[最新版本](https://github.com/lpopo0856/couchlight/releases)下載 **`Couchlight-v0.7.0-preview.msi`** 並開啟。只安裝給你的 Windows 帳號（不需要管理員權限），需要的東西都已內附。安裝檔還沒有程式碼簽章，Windows 可能顯示「Windows 已保護您的電腦」：按 **其他資訊** → **仍要執行**。
-4. 保持勾選 **Launch Couchlight**，按 **Finish**。之後可以從開始功能表、桌面捷徑或時鐘旁的圖示開啟 Couchlight。
-5. 按 **設定…**，確認自動選好的虛擬螢幕和解析度，按 **儲存**。程式會詢問是否寫入 Sunshine（會先備份原設定，需要管理員權限），以及是否在登入時自動啟動。
-6. 更新時直接安裝新版 MSI；移除請到 **設定 → 應用程式**。你的設定保留在 `%LOCALAPPDATA%\Couchlight`。
+1. 從[最新版本](https://github.com/lpopo0856/couchlight/releases)下載 **`.msi`** 並開啟。只安裝給你的 Windows 帳號（不需要管理員權限），已內附 PowerShell 7。安裝檔還沒有程式碼簽章，Windows 可能顯示「Windows 已保護您的電腦」：按 **其他資訊** → **仍要執行**。
+2. 保持勾選 **Launch Couchlight**，按 **Finish**。之後可以從開始功能表、桌面捷徑或時鐘旁的圖示開啟 Couchlight。
+3. Couchlight 會檢查需要搭配的三個免費程式：[Sunshine](https://github.com/SunshineStream/Sunshine)（串流伺服器）、[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)（給遊戲用的虛擬螢幕）和 [ViGEmBus](https://github.com/nefarius/ViGEmBus)（虛擬手把）。缺少的會列在 **必要程式** 視窗，清楚寫出要下載什麼：固定版本的 GitHub 官方發行檔，下載後核對 SHA-256 與發行者簽章。按 **下載並安裝**，同意一次系統管理員權限即可。已經裝好的不會更動。由 Couchlight 安裝的 Sunshine 會直接設好由 Couchlight 管理的管理員密碼，不需要打開 Sunshine 網頁。如果要求重新開機，請重新啟動 Windows。
+4. 按 **設定…**，確認自動選好的虛擬螢幕和解析度，按 **儲存**。程式會詢問是否寫入 Sunshine（會先備份原設定，需要管理員權限），以及是否在登入時自動啟動。
+5. 如果你在用 Couchlight 之前就用過 Sunshine：按 **帳號密碼…**，選 **用目前的密碼**（輸入你原本的 Sunshine 帳號密碼）或 **重設為新的隨機密碼**。
+6. 配對：在電視的 Moonlight 選這台電腦，Couchlight 的 PIN 視窗會自動出現，輸入 PIN 按 **配對**。
+7. 更新時直接安裝新版 MSI；移除請到 **設定 → 應用程式**。如果三個程式中有由 Couchlight 安裝的，解除安裝時會詢問是否一併移除；你自己安裝的程式不會被移除，也不會被問到。你的設定保留在 `%LOCALAPPDATA%\Couchlight`。
 
 用 Moonlight 連線並開啟 Steam 大螢幕模式。控制台會顯示目前狀態、用白話說明遇到的問題，卡住時可以按 **救援還原**。
 
@@ -40,7 +41,7 @@ Couchlight 執行時，右下角時鐘旁的通知區會有它的圖示。雙擊
 - 串流中 Sunshine 意外停止時，15 秒後還原本機螢幕排列。
 - 設定、還原資料和 Sunshine 原設定的備份都放在 `%LOCALAPPDATA%\Couchlight`。
 
-不安裝驅動、不取代 Sunshine、不建立第二個 Windows 工作階段。只在本機和 Sunshine 溝通（`https://localhost:47990`）。唯一的下載是內建管理頁需要的 Microsoft WebView2 SDK，經你同意後從 nuget.org 下載一次。
+不取代 Sunshine、不建立第二個 Windows 工作階段；只有在你按 **下載並安裝** 時才會安裝 Sunshine、虛擬螢幕驅動或 ViGEmBus。只在本機和 Sunshine 溝通（`https://localhost:47990`）。所有下載都要經過你同意：上述程式的 GitHub 官方發行檔，以及內建管理頁需要、從 nuget.org 下載的 Microsoft WebView2 SDK。
 
 ## 命令列
 
@@ -53,6 +54,8 @@ pwsh -NoProfile -File .\Couchlight.ps1 apply        # 寫入 Sunshine（先備�
 pwsh -NoProfile -File .\Couchlight.ps1 start        # 在背景啟動監控
 pwsh -NoProfile -File .\Couchlight.ps1 install      # 登入時自動啟動
 pwsh -NoProfile -File .\Couchlight.ps1 status
+pwsh -NoProfile -File .\Couchlight.ps1 components          # Sunshine / VDD / ViGEmBus 是否已安裝
+pwsh -NoProfile -File .\Couchlight.ps1 components-install  # 下載、驗證並安裝缺少的程式
 ```
 
 安裝版位於 `%LOCALAPPDATA%\Programs\Couchlight`，內附自己的 PowerShell：在該資料夾執行 `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <命令>`。發佈頁上的 ZIP 是給想從資料夾直接執行的人：解壓縮後雙擊 `Couchlight.cmd`（需要 PowerShell 7.4 以上）。如果 Windows 以「未經數位簽署」拒絕執行，請在該資料夾執行一次 `Get-ChildItem -Recurse | Unblock-File`。所有命令見[設定細節](docs/SETUP.md)。

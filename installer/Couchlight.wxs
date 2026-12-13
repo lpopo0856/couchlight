@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   Per-user MSI for Couchlight. Built by installer/Build-Msi.ps1 with the WiX Toolset:
     wix build installer/Couchlight.wxs -d Version=0.7.0 -bindpath app=<staged files> ...
@@ -14,7 +14,8 @@
            Scope="perUser"
            Compressed="yes">
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Couchlight is already installed." />
+    <!-- Same-version rebuilds replace each other too, instead of being installed side by side. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Couchlight is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="CouchlightIcon" SourceFile="!(bindpath.app)assets\Couchlight.ico" />
@@ -66,6 +67,13 @@
     <!-- On a real uninstall (not an upgrade), remove the start-with-Windows shortcut if it is Couchlight's own. -->
     <CustomAction Id="RemoveAutostart" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; autostart-off"
                   Execute="immediate" Return="ignore" Impersonate="yes" />
+    <!--
+      On a real uninstall with a user interface: if Couchlight installed Sunshine, the virtual display driver or
+      ViGEmBus (recorded in the profile folder), ask whether to remove those too. Programs the user installed are
+      never listed. The removal itself runs after this uninstall ends, with its own administrator approval.
+    -->
+    <CustomAction Id="OfferComponentRemoval" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; components-uninstall-prompt"
+                  Execute="immediate" Return="ignore" Impersonate="yes" />
     <!-- After installing or upgrading, start the watcher again if Couchlight starts with Windows. -->
     <CustomAction Id="ResumeCouchlight" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; resume"
                   Execute="immediate" Return="ignore" Impersonate="yes" />
@@ -73,6 +81,7 @@
     <InstallExecuteSequence>
       <Custom Action="StopCouchlight" After="CostFinalize" Condition="Installed OR WIX_UPGRADE_DETECTED" />
       <Custom Action="RemoveAutostart" After="StopCouchlight" Condition="Installed AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="OfferComponentRemoval" After="RemoveAutostart" Condition="Installed AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2" />
       <Custom Action="ResumeCouchlight" After="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
     </InstallExecuteSequence>
 

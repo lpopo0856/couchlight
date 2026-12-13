@@ -1,6 +1,6 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-or-later
 # Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.7.0-preview'
+$script:BridgeVersion = '0.8.0-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'
@@ -9,6 +9,7 @@ $script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
 # Present when Couchlight was installed with the MSI: shortcuts start it instead of pwsh, so no console window flashes.
 $script:Launcher = Join-Path $script:AppRoot 'Couchlight.exe'
 . "$PSScriptRoot\I18n.ps1"
+. "$PSScriptRoot\Components.ps1"
 $script:SunshineUser = 'couchlight'
 $script:SunshineUrl = 'https://localhost:47990'
 # Microsoft's WebView2 SDK, downloaded from nuget.org on first use of the built-in admin window (not bundled).

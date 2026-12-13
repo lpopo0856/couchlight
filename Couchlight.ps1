@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients','pair','admin','shutdown','resume')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','autostart-on','autostart-off','sunshine-start','sunshine-stop','sunshine-autostart-on','sunshine-autostart-off','sunshine-password-reset','sunshine-trust','clients','pair','admin','shutdown','resume','components','components-install','components-remove','components-uninstall-prompt')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -14,7 +14,8 @@ param(
     [switch]$Primary,
     [ValidateSet('auto','h264','hevc','av1')][string]$Codec='auto',
     [string]$ProfileDir,
-    [string]$PairingId
+    [string]$PairingId,
+    [string]$Only   # components-install: comma-separated keys (sunshine, vdd, vigembus); default: whatever is missing
 )
 $ErrorActionPreference='Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -37,14 +38,30 @@ function Test-Admin {
 }
 
 # Re-run this action elevated. The profile folder is passed explicitly so another admin account writes to the same place.
-function Invoke-Elevated([string]$Name) {
+function Invoke-Elevated([string]$Name, [string]$Prefix = 'Sunshine was not changed: ') {
     $argList = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$entry`"",$Name,'-ProfileDir',"`"$homeDir`"",'-SunshineLog',"`"$SunshineLog`"")
     try { $p = Start-Process (Get-PwshPath) -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList $argList }
     catch { throw 'Administrator approval was declined.' }
     if ($p.ExitCode -ne 0) {
         $msg = if (Test-Path "$homeDir\apply-error.txt") { Get-Content "$homeDir\apply-error.txt" -Raw } else { "exit code $($p.ExitCode)" }
-        throw "Sunshine was not changed: $msg"
+        throw "$Prefix$msg"
     }
+}
+
+# Sets a new random admin password for Sunshine (user 'couchlight'), saves it for this Windows user and pins
+# Sunshine's public certificate. Needs administrator rights. Does not restart Sunshine.
+function Reset-SunshineCredential([string]$Log) {
+    $exe = Get-SunshineExe $Log
+    $password = New-SunshinePassword
+    $p = Start-Process $exe -ArgumentList '--creds', $SunshineUser, $password -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "sunshine.exe --creds failed (exit code $($p.ExitCode))" }
+    $state = Get-Content -LiteralPath (Join-Path (Split-Path $Log -Parent) 'sunshine_state.json') -Raw | ConvertFrom-Json
+    if ($state.username -ne $SunshineUser) { throw 'Sunshine did not store the new username.' }
+    # A new Sunshine creates its certificate when it first starts.
+    $cert = Get-SunshineCert $Log
+    for ($i = 0; $i -lt 30 -and !(Test-Path -LiteralPath $cert); $i++) { Start-Sleep 1 }
+    Copy-Item -LiteralPath $cert -Destination $pinFile -Force
+    Save-SunshineCredential $SunshineUser $password
 }
 
 function Write-SunshineConf([string]$Conf, [string[]]$Lines) {
@@ -111,6 +128,68 @@ if ($Action -eq 'status') {
 
 if ($Action -eq 'stop') { Stop-Bridge; return }
 
+# Programs Couchlight can install (src/Components.ps1). Downloads run as the user; installing needs one approval.
+if ($Action -eq 'components') {
+    Get-ComponentState | ForEach-Object {
+        $c = $script:Components[$_.Key]
+        '{0,-24} {1,-16} {2}' -f $c.Name, $c.Version, $(if ($_.Owned) { 'installed by Couchlight' } elseif ($_.Installed) { 'installed' } else { 'not installed' })
+    }
+    return
+}
+if ($Action -eq 'components-install') {
+    $planFile = Join-Path $homeDir 'components-plan.txt'
+    $flag = Join-Path $homeDir 'components-restart.flag'
+    $elevatedRun = (Test-Admin) -and (Test-Path -LiteralPath $planFile) -and ((Get-Item -LiteralPath $planFile).LastWriteTime -gt (Get-Date).AddMinutes(-30))
+    if (!$elevatedRun) {
+        $keys = @($(if ($Only) { $Only -split ',' | ForEach-Object Trim } else { (Get-ComponentState | Where-Object { !$_.Installed }).Key }) | Where-Object { $_ })
+        foreach ($k in $keys) { if ($k -notin $script:Components.Keys) { throw "Unknown component: $k" } }
+        $keys = @($keys | Where-Object { $k = $_; !(Get-ComponentState | Where-Object { $_.Key -eq $k -and $_.Installed }) })
+        if (!$keys) { 'Nothing to install.'; return }
+        foreach ($k in $keys) { "Downloading $($script:Components[$k].Name) $($script:Components[$k].Version)"; [void](Save-ComponentDownload $k) }
+        [IO.Directory]::CreateDirectory($homeDir) | Out-Null
+        Set-Content -LiteralPath $planFile ($keys -join ',')
+        Remove-Item -LiteralPath $flag -ErrorAction SilentlyContinue
+        try {
+            if (Test-Admin) { $elevatedRun = $true } else { Invoke-Elevated $Action ''; "Installed: $(($keys | ForEach-Object { $script:Components[$_].Name }) -join ', ')"; if (Test-Path $flag) { 'Restart Windows to finish.' }; return }
+        } finally { if (!$elevatedRun) { Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue } }
+    }
+    try {
+        $keys = @((Get-Content -LiteralPath $planFile -Raw).Trim() -split ',' | Where-Object { $_ -in $script:Components.Keys })
+        if (Install-Components $keys) { New-Item -ItemType File -Force -Path $flag | Out-Null }
+        # A Sunshine that Couchlight just installed has no admin account yet: create one so Couchlight can use its API.
+        if ('sunshine' -in $keys -and !(Test-Path -LiteralPath $credFile)) {
+            Reset-SunshineCredential $SunshineLog
+            Restart-Service SunshineService -ErrorAction SilentlyContinue
+        }
+        Remove-Item -LiteralPath $planFile, "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue
+    } catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue; throw }
+    return
+}
+# Removes only what Couchlight installed and is still present (see components-owned.json).
+if ($Action -eq 'components-remove') {
+    $owned = @(Get-OwnedComponents)
+    if (!$owned) { 'Couchlight did not install any component that is still present.'; return }
+    $code = Start-ComponentCleanup $owned -Wait
+    if ($code -eq 1223) { throw 'Administrator approval was declined.' }
+    "Removed: $(($owned | ForEach-Object { $script:Components[$_.Key].Name }) -join ', ')"
+    return
+}
+# The MSI runs this while Couchlight is being uninstalled: offer to remove what Couchlight installed, nothing else.
+if ($Action -eq 'components-uninstall-prompt') {
+    $owned = @(Get-OwnedComponents)
+    if (!$owned) { return }
+    $names = ($owned | ForEach-Object { '• {0} {1}' -f $script:Components[$_.Key].Name, $_.Version }) -join "`n"
+    # On top of the uninstall progress window, with No as the default answer.
+    Add-Type -Namespace Couchlight -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);'
+    $MB_YESNO = 0x4; $MB_ICONQUESTION = 0x20; $MB_DEFBUTTON2 = 0x100; $MB_SETFOREGROUND = 0x10000; $MB_TOPMOST = 0x40000
+    # Owned by the uninstall's progress window (when there is one), so it is never hidden behind it.
+    $owner = Get-Process msiexec -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+    $hwnd = if ($owner) { $owner.MainWindowHandle } else { [IntPtr]::Zero }
+    $answer = [Couchlight.Native]::MessageBoxW($hwnd, (T 'components_uninstall_ask' $names), 'Couchlight', $MB_YESNO -bor $MB_ICONQUESTION -bor $MB_DEFBUTTON2 -bor $MB_SETFOREGROUND -bor $MB_TOPMOST)
+    if ($answer -eq 6) { Start-ComponentCleanup $owned }   # IDYES
+    return
+}
+
 # Used by the MSI: close Couchlight before files change, then start the watcher again if it starts with Windows.
 if ($Action -eq 'shutdown') { Stop-CouchlightProcesses; return }
 if ($Action -eq 'resume') {
@@ -156,14 +235,7 @@ if ($Action -eq 'preview') { Get-SunshineLines $cfg; return }
 if ($Action -eq 'sunshine-password-reset') {
     if (!(Test-Admin)) { Invoke-Elevated $Action; 'Sunshine password reset and Sunshine restarted.'; return }
     try {
-        $exe = Get-SunshineExe $cfg.log
-        $password = New-SunshinePassword
-        $p = Start-Process $exe -ArgumentList '--creds', $SunshineUser, $password -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "sunshine.exe --creds failed (exit code $($p.ExitCode))" }
-        $state = Get-Content -LiteralPath (Join-Path (Split-Path $cfg.log -Parent) 'sunshine_state.json') -Raw | ConvertFrom-Json
-        if ($state.username -ne $SunshineUser) { throw 'Sunshine did not store the new username.' }
-        Copy-Item -LiteralPath (Get-SunshineCert $cfg.log) -Destination $pinFile -Force
-        Save-SunshineCredential $SunshineUser $password
+        Reset-SunshineCredential $cfg.log
         $conf = Get-SunshineConf $cfg.log
         $current = Get-Content -LiteralPath $conf
         if (!(Test-Path $originalConf)) { $current | Set-Content -LiteralPath $originalConf }

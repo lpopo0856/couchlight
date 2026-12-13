@@ -202,4 +202,32 @@ try {
     Check ($made.TargetPath -eq $script:Launcher -and $made.Arguments -eq 'run') 'Installed copy makes Couchlight.exe shortcuts'
     Check (Test-OwnShortcut $lnk) 'Installed copy recognises its shortcuts'
 } finally { $script:Launcher = $saved; Remove-Item $lnk -ErrorAction SilentlyContinue }
+
+# Components Couchlight can install: pinned releases, ownership records and the uninstall cleanup.
+foreach ($k in $script:Components.Keys) {
+    $c = $script:Components[$k]
+    Check ($c.Sha256 -match '^[0-9a-f]{64}$' -and $c.Url -like 'https://github.com/*' -and $c.Url.EndsWith($c.File) -and $c.Signer -like 'CN=*') "Component $k is pinned"
+}
+Check ([bool](Select-String -Path (Join-Path $root 'installer\Couchlight.wxs') -Pattern 'components-uninstall-prompt' -SimpleMatch)) 'MSI offers removal of components on uninstall'
+Check ((Get-Content (Join-Path $root 'installer\Couchlight.wxs') -Raw) -match 'OfferComponentRemoval" After="RemoveAutostart" Condition="[^"]*NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2') 'Removal prompt: real uninstall with UI only'
+$savedHome = $script:homeDir; $script:homeDir = Join-Path ([IO.Path]::GetTempPath()) "couchlight-comp-$PID"
+try {
+    Check (@(Read-OwnedRecords).Count -eq 0) 'No ownership file: nothing owned'
+    Save-OwnedRecords @([pscustomobject]@{ Key = 'sunshine'; ProductCode = 'x' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf' }, [pscustomobject]@{ Key = 'other'; ProductCode = '{00000000-0000-0000-0000-000000000000}' })
+    $recs = @(Read-OwnedRecords)
+    Check ((@($recs | Where-Object { Test-OwnedRecord $_ }).Key -join ',') -eq 'vdd') 'Malformed or unknown ownership records are ignored'
+    Check (@(Get-OwnedComponents).Count -eq 0) 'Records of programs no longer present are not offered'
+    $ps = New-ComponentCleanupScript @([pscustomobject]@{ Key = 'vigembus'; ProductCode = '{11111111-2222-3333-4444-555555555555}' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf'; SettingsCreated = $false })
+    $err = $null; [void][Management.Automation.Language.Parser]::ParseInput($ps, [ref]$null, [ref]$err)
+    Check (!$err) 'Cleanup script parses'
+    Check ($ps.Contains("'/x', '{11111111-2222-3333-4444-555555555555}'") -and $ps.Contains("/remove-device 'ROOT\DISPLAY\0001'") -and $ps.Contains("/delete-driver 'oem12.inf'")) 'Cleanup removes exactly the recorded items'
+    Check (!$ps.Contains('VirtualDisplayDriver')) 'Cleanup keeps a VDD settings folder Couchlight did not create'
+    Check ($ps.Contains('Global\_MSIExecute') -and $ps.Contains('-Verb RunAs')) 'Cleanup waits for the uninstall, then asks for approval'
+} finally { Remove-Item $script:homeDir -Recurse -Force -ErrorAction SilentlyContinue; $script:homeDir = $savedHome }
+if (Test-Path $csc) {
+    $dll = Join-Path ([IO.Path]::GetTempPath()) "couchlight-devsetup-$PID.dll"
+    $null = & $csc /nologo /target:library "/out:$dll" (Join-Path $root 'src\DeviceSetup.cs')
+    Check ($LASTEXITCODE -eq 0) 'DeviceSetup compiles'
+    Remove-Item $dll -ErrorAction SilentlyContinue
+}
 "PASS: $script:checks offline checks"

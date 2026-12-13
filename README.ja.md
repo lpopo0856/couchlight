@@ -4,16 +4,17 @@
 
 **PC はいつも通り使いながら、Steam のゲームはテレビで。** この Windows ツールは Sunshine、Moonlight、仮想ディスプレイと組み合わせて、Steam Big Picture とゲームをテレビに送り、デスクトップは手元のモニターに残します。ストリーミング中は Sunshine が PC の音声をテレビに送ります。
 
-現在 **v0.7.0 プレビュー版** です。Windows 11 x64、Steam、Sunshine が必要です。PowerShell 7 は同梱されています。Raspberry Pi は Moonlight クライアントの一例です。
+現在 **v0.8.0 プレビュー版** です。Windows 11 x64、Steam、Sunshine が必要です。PowerShell 7 は同梱されています。Raspberry Pi は Moonlight クライアントの一例です。
 
 ## はじめに
 
-1. [Sunshine](https://github.com/SunshineStream/Sunshine) をインストールし、[Moonlight](https://moonlight-stream.org/) で普通にストリーミングできることを確認します。
-2. EDID 対応の仮想モニターを **1 つだけ** インストールします（例：署名済みの [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)）。その後 Sunshine を再起動します。
-3. [最新リリース](https://github.com/lpopo0856/couchlight/releases)から **`Couchlight-v0.7.0-preview.msi`** をダウンロードして開きます。あなたの Windows アカウントにだけインストールされ（管理者権限は不要）、必要なものはすべて含まれています。インストーラーはまだコード署名されていないため、「Windows によって PC が保護されました」と表示されることがあります。**詳細情報** → **実行** を押してください。
-4. **Launch Couchlight** にチェックを入れたまま **Finish** を押します。次回からはスタート メニュー、デスクトップのショートカット、または時計の横のアイコンから開けます。
-5. **設定…** を押し、自動で選ばれた仮想ディスプレイと解像度を確認して **保存** を押します。Sunshine への書き込み（元の設定を先にバックアップ、管理者権限が必要）とサインイン時の自動起動を確認されます。
-6. 更新するときは新しい MSI をそのままインストールし、削除は **設定 → アプリ** から行います。設定は `%LOCALAPPDATA%\Couchlight` に残ります。
+1. [最新リリース](https://github.com/lpopo0856/couchlight/releases)から **`.msi`** をダウンロードして開きます。あなたの Windows アカウントにだけインストールされ（管理者権限は不要）、PowerShell 7 も含まれています。インストーラーはまだコード署名されていないため、「Windows によって PC が保護されました」と表示されることがあります。**詳細情報** → **実行** を押してください。
+2. **Launch Couchlight** にチェックを入れたまま **Finish** を押します。次回からはスタート メニュー、デスクトップのショートカット、または時計の横のアイコンから開けます。
+3. Couchlight は一緒に使う 3 つの無料プログラムを確認します：[Sunshine](https://github.com/SunshineStream/Sunshine)（ストリーミング サーバー）、[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)（ゲーム用の仮想モニター）、[ViGEmBus](https://github.com/nefarius/ViGEmBus)（仮想コントローラー）。足りないものは **必要なプログラム** ウィンドウに、何をダウンロードするかがはっきり表示されます。バージョン固定の GitHub 公式リリースで、SHA-256 と発行元の署名を確認します。**ダウンロードしてインストール** を押し、管理者の承認を 1 回行うだけです。インストール済みのものはそのままです。Couchlight がインストールした Sunshine には Couchlight が管理する管理者パスワードが設定されるので、Sunshine の Web ページは不要です。再起動を求められたら Windows を再起動してください。
+4. **設定…** を押し、自動で選ばれた仮想ディスプレイと解像度を確認して **保存** を押します。Sunshine への書き込み（元の設定を先にバックアップ、管理者権限が必要）とサインイン時の自動起動を確認されます。
+5. Couchlight より前から Sunshine を使っていた場合：**アカウント…** を押し、**現在のパスワードを使う**（Sunshine のユーザー名とパスワードを入力）か **新しいランダムなパスワードにリセット** を選びます。
+6. ペアリング：テレビの Moonlight でこの PC を選ぶと、Couchlight の PIN ウィンドウが自動で開きます。PIN を入力して **ペアリング** を押します。
+7. 更新するときは新しい MSI をそのままインストールし、削除は **設定 → アプリ** から行います。3 つのプログラムのうち Couchlight がインストールしたものがあれば、アンインストール時に一緒に削除するか確認されます。ご自分でインストールしたプログラムは削除されず、確認もされません。設定は `%LOCALAPPDATA%\Couchlight` に残ります。
 
 Moonlight で接続して Steam Big Picture を開きます。コントロール パネルには現在の状態と問題がわかりやすく表示され、うまくいかないときは **復旧** ボタンを使えます。
 
@@ -40,7 +41,7 @@ Couchlight の実行中は、時計の横の通知領域にアイコンが表示
 - ストリーミング中に Sunshine が止まった場合、15 秒後に保存しておいたモニター配置に戻します。
 - 設定、復旧用データ、Sunshine の元の設定は `%LOCALAPPDATA%\Couchlight` に保存します。
 
-ドライバーのインストール、Sunshine の置き換え、別の Windows セッションの作成は行いません。Sunshine とはこの PC 上だけで通信します（`https://localhost:47990`）。ダウンロードするのは、内蔵の管理ページに使う Microsoft WebView2 SDK だけで、同意したときに nuget.org から 1 回だけ取得します。
+Sunshine の置き換えや別の Windows セッションの作成は行いません。Sunshine、仮想ディスプレイ ドライバー、ViGEmBus をインストールするのは **ダウンロードしてインストール** を押したときだけです。Sunshine とはこの PC 上だけで通信します（`https://localhost:47990`）。ダウンロードはすべて同意したときだけで、これらのプログラムの GitHub 公式リリースと、内蔵の管理ページに使う nuget.org の Microsoft WebView2 SDK だけです。
 
 ## コマンド ライン
 
@@ -53,6 +54,8 @@ pwsh -NoProfile -File .\Couchlight.ps1 apply        # Sunshine に書き込み�
 pwsh -NoProfile -File .\Couchlight.ps1 start        # 監視をバックグラウンドで開始
 pwsh -NoProfile -File .\Couchlight.ps1 install      # サインイン時に自動起動
 pwsh -NoProfile -File .\Couchlight.ps1 status
+pwsh -NoProfile -File .\Couchlight.ps1 components          # Sunshine / VDD / ViGEmBus のインストール状況
+pwsh -NoProfile -File .\Couchlight.ps1 components-install  # 足りないものをダウンロード・確認してインストール
 ```
 
 インストール版は `%LOCALAPPDATA%\Programs\Couchlight` にあり、専用の PowerShell が入っています。そのフォルダーで `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <コマンド>` を実行します。リリース ページの ZIP はフォルダーから直接実行したい人向けです。展開して `Couchlight.cmd` をダブルクリックします（PowerShell 7.4 以降が必要）。「デジタル署名されていない」として Windows に拒否された場合は、そのフォルダーで一度 `Get-ChildItem -Recurse | Unblock-File` を実行してください。すべてのコマンドは[セットアップの詳細](docs/SETUP.md)にあります。

@@ -15,6 +15,9 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] Test session resume, network loss, stopping Sunshine and the next sign-in. Record any incomplete restoration.
 - [ ] Install the MSI (or open `Couchlight.cmd` from the ZIP), run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
 - [ ] MSI: install without administrator rights; Couchlight appears in the Start menu, on the desktop and in *Settings → Apps*. Install a newer MSI while the panel and watcher run: both close, files update without a "files in use" prompt, and the watcher starts again if Couchlight starts with Windows. Uninstall: the program folder, shortcuts and start-with-Windows shortcut are gone; `%LOCALAPPDATA%\Couchlight` stays.
+- [ ] Required programs on a PC without Sunshine, VDD or ViGEmBus: the window opens on first launch and lists each pinned release; one approval installs all three; Sunshine gets the `couchlight` login; the panel shows no missing programs; a virtual display appears; a controller works in a game.
+- [ ] On a PC where Sunshine was installed by hand: it shows *Installed*, is not reinstalled, and is not offered for removal.
+- [ ] Uninstall Couchlight after it installed programs: the prompt lists only those; *No* keeps them; *Yes* asks for approval once Couchlight is gone and removes them (`components.log`).
 - [ ] Switch the language from the globe button and from the tray menu; panel, tray menu and PIN window follow. Set *Automatic* and confirm it matches the Windows display language.
 - [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
 - [ ] Open a program listed under Not games during a stream. Confirm it is not moved.

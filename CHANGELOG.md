@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — preview (not released yet)
+
+- **Couchlight installs what it needs.** On first launch, if Sunshine, the Virtual Display Driver or ViGEmBus is missing, the new **Required programs** window lists the exact official releases it will download from GitHub (fixed versions, SHA-256 and publisher signature checked) and installs them with one administrator approval. Programs already installed are left alone. A Sunshine installed this way gets Couchlight's managed admin login straight away.
+- **Uninstall asks about them.** Couchlight remembers what it installed. Uninstalling Couchlight asks whether to remove those programs too; programs you installed yourself are never listed. Also available any time from **Required programs… → Remove what Couchlight installed…**.
+- New commands: `components`, `components-install`, `components-remove`.
+- README: install steps rewritten for the MSI and required programs.
+- Fixed: installing a rebuilt MSI with the same version number registered Couchlight twice; it now replaces the installed copy.
+
 ## 0.7.0 — preview
 
 - **License changed to GPL-3.0-or-later** (from MIT), the same family as Sunshine and Moonlight. You may use, modify and redistribute Couchlight; redistributed modified versions must stay open source under the same license. Releases up to 0.6.1 remain available under the MIT License.

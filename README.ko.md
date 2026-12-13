@@ -4,16 +4,17 @@
 
 **PC는 평소처럼 쓰면서 Steam 게임은 TV에서.** 이 Windows 도구는 Sunshine, Moonlight, 가상 디스플레이와 함께 Steam Big Picture와 게임을 TV로 보내고, 바탕 화면은 원래 모니터에 그대로 둡니다. 스트리밍 중에는 Sunshine이 PC 소리를 TV로 보냅니다.
 
-현재 **v0.7.0 미리 보기**입니다. Windows 11 x64, Steam, Sunshine이 필요하며 PowerShell 7은 포함되어 있습니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
+현재 **v0.8.0 미리 보기**입니다. Windows 11 x64, Steam, Sunshine이 필요하며 PowerShell 7은 포함되어 있습니다. Raspberry Pi는 Moonlight 클라이언트의 한 예일 뿐입니다.
 
 ## 시작하기
 
-1. [Sunshine](https://github.com/SunshineStream/Sunshine)을 설치하고 [Moonlight](https://moonlight-stream.org/)로 일반 스트리밍이 되는지 확인합니다.
-2. EDID를 지원하는 가상 모니터를 **하나만** 설치합니다(예: 서명된 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)). 그런 다음 Sunshine을 다시 시작합니다.
-3. [최신 릴리스](https://github.com/lpopo0856/couchlight/releases)에서 **`Couchlight-v0.7.0-preview.msi`**를 내려받아 엽니다. 내 Windows 계정에만 설치되며(관리자 권한 불필요) 필요한 것이 모두 들어 있습니다. 설치 파일에 아직 코드 서명이 없어 "Windows의 PC 보호"가 표시될 수 있습니다. **추가 정보** → **실행**을 누르세요.
-4. **Launch Couchlight**를 선택한 채로 **Finish**를 누릅니다. 다음부터는 시작 메뉴, 바탕 화면 바로 가기 또는 시계 옆 아이콘으로 열 수 있습니다.
-5. **설정…**을 누르고 자동으로 선택된 가상 디스플레이와 해상도를 확인한 뒤 **저장**을 누릅니다. Sunshine에 설정을 적용할지(원래 설정을 먼저 백업, 관리자 권한 필요), 로그인 시 자동으로 시작할지 묻습니다.
-6. 업데이트는 새 MSI를 그대로 설치하면 되고, 제거는 **설정 → 앱**에서 합니다. 설정은 `%LOCALAPPDATA%\Couchlight`에 남습니다.
+1. [최신 릴리스](https://github.com/lpopo0856/couchlight/releases)에서 **`.msi`**를 내려받아 엽니다. 내 Windows 계정에만 설치되며(관리자 권한 불필요) PowerShell 7이 포함되어 있습니다. 설치 파일에 아직 코드 서명이 없어 "Windows의 PC 보호"가 표시될 수 있습니다. **추가 정보** → **실행**을 누르세요.
+2. **Launch Couchlight**를 선택한 채로 **Finish**를 누릅니다. 다음부터는 시작 메뉴, 바탕 화면 바로 가기 또는 시계 옆 아이콘으로 열 수 있습니다.
+3. Couchlight가 함께 쓰는 무료 프로그램 세 개를 확인합니다: [Sunshine](https://github.com/SunshineStream/Sunshine)(스트리밍 서버), [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)(게임용 가상 모니터), [ViGEmBus](https://github.com/nefarius/ViGEmBus)(가상 컨트롤러). 없는 프로그램은 **필수 프로그램** 창에 무엇을 내려받는지 정확히 표시됩니다. 버전이 고정된 GitHub 공식 릴리스이며 SHA-256과 게시자 서명을 확인합니다. **내려받아 설치**를 누르고 관리자 승인을 한 번 하면 됩니다. 이미 설치된 프로그램은 그대로 둡니다. Couchlight가 설치한 Sunshine에는 Couchlight가 관리하는 관리자 비밀번호가 설정되므로 Sunshine 웹 페이지가 필요 없습니다. 다시 시작하라는 안내가 나오면 Windows를 다시 시작하세요.
+4. **설정…**을 누르고 자동으로 선택된 가상 디스플레이와 해상도를 확인한 뒤 **저장**을 누릅니다. Sunshine에 설정을 적용할지(원래 설정을 먼저 백업, 관리자 권한 필요), 로그인 시 자동으로 시작할지 묻습니다.
+5. Couchlight 이전부터 Sunshine을 써 왔다면: **계정…**을 누르고 **현재 비밀번호 사용**(Sunshine 사용자 이름과 비밀번호 입력) 또는 **새 무작위 비밀번호로 재설정**을 고릅니다.
+6. 페어링: TV의 Moonlight에서 이 PC를 고르면 Couchlight의 PIN 창이 자동으로 열립니다. PIN을 입력하고 **페어링**을 누릅니다.
+7. 업데이트는 새 MSI를 그대로 설치하면 되고, 제거는 **설정 → 앱**에서 합니다. 세 프로그램 중 Couchlight가 설치한 것이 있으면 제거할 때 함께 제거할지 묻습니다. 직접 설치한 프로그램은 제거하지 않으며 묻지도 않습니다. 설정은 `%LOCALAPPDATA%\Couchlight`에 남습니다.
 
 Moonlight로 연결하고 Steam Big Picture를 엽니다. 제어판에는 현재 상태와 문제가 알기 쉽게 표시되며, 문제가 생기면 **복구** 버튼을 쓸 수 있습니다.
 
@@ -40,7 +41,7 @@ Couchlight가 실행 중이면 시계 옆 알림 영역에 아이콘이 표시�
 - 스트리밍 도중 Sunshine이 멈추면 15초 뒤 저장해 둔 모니터 배치로 되돌립니다.
 - 설정, 복구 데이터, Sunshine 원래 설정은 `%LOCALAPPDATA%\Couchlight`에 보관합니다.
 
-드라이버를 설치하거나 Sunshine을 대체하거나 별도의 Windows 세션을 만들지 않습니다. Sunshine과는 이 PC 안에서만 통신합니다(`https://localhost:47990`). 내려받는 것은 내장 관리 페이지에 쓰는 Microsoft WebView2 SDK뿐이며, 동의한 경우에만 nuget.org에서 한 번 내려받습니다.
+Sunshine을 대체하거나 별도의 Windows 세션을 만들지 않으며, Sunshine·가상 디스플레이 드라이버·ViGEmBus는 **내려받아 설치**를 눌렀을 때만 설치합니다. Sunshine과는 이 PC 안에서만 통신합니다(`https://localhost:47990`). 내려받는 것은 모두 동의한 경우에만이며, 이 프로그램들의 GitHub 공식 릴리스와 내장 관리 페이지에 쓰는 nuget.org의 Microsoft WebView2 SDK뿐입니다.
 
 ## 명령줄
 
@@ -53,6 +54,8 @@ pwsh -NoProfile -File .\Couchlight.ps1 apply        # Sunshine에 적용(먼저 
 pwsh -NoProfile -File .\Couchlight.ps1 start        # 감시를 백그라운드에서 시작
 pwsh -NoProfile -File .\Couchlight.ps1 install      # 로그인 시 자동 시작
 pwsh -NoProfile -File .\Couchlight.ps1 status
+pwsh -NoProfile -File .\Couchlight.ps1 components          # Sunshine / VDD / ViGEmBus 설치 여부
+pwsh -NoProfile -File .\Couchlight.ps1 components-install  # 없는 프로그램을 내려받아 확인 후 설치
 ```
 
 설치된 버전은 `%LOCALAPPDATA%\Programs\Couchlight`에 있으며 자체 PowerShell이 들어 있습니다. 그 폴더에서 `.\pwsh\pwsh.exe -NoProfile -File .\Couchlight.ps1 <명령>`을 실행하세요. 릴리스 페이지의 ZIP은 폴더에서 바로 실행하려는 사람을 위한 것입니다. 압축을 풀고 `Couchlight.cmd`를 두 번 클릭하세요(PowerShell 7.4 이상 필요). Windows가 "디지털 서명되지 않음"으로 거부하면 그 폴더에서 `Get-ChildItem -Recurse | Unblock-File`을 한 번 실행하세요. 모든 명령은 [설정 상세](docs/SETUP.md)에 있습니다.

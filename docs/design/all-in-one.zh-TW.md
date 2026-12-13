@@ -136,7 +136,7 @@ Sunshine
 
 ## 11. 分階段實作
 
-進度：第 1 階段於 0.4.0 完成；第 2 階段（內嵌管理頁）與配對請求自動跳出 PIN 視窗、工作列圖示、影像編碼選項於 0.5.0 完成；0.6 加入五種語言與地球語言選單；0.7.0 改用 MSI 安裝（每位使用者各自安裝、內附 PowerShell 7、`Couchlight.exe` 啟動器、升級與解除安裝），這是第 4 階段「安裝與解除安裝」的一部分。第 3 階段（代裝 Sunshine、VDD、ViGEmBus）尚未開始。
+進度：第 1 階段於 0.4.0 完成；第 2 階段（內嵌管理頁）與配對請求自動跳出 PIN 視窗、工作列圖示、影像編碼選項於 0.5.0 完成；0.6 加入五種語言與地球語言選單；0.7.0 改用 MSI 安裝（每位使用者各自安裝、內附 PowerShell 7、`Couchlight.exe` 啟動器、升級與解除安裝），這是第 4 階段「安裝與解除安裝」的一部分。第 3 階段（代裝 Sunshine、VDD、ViGEmBus）在 0.8.0（尚未發佈）完成：清單寫在 `src/Components.ps1`（不是另外的 `components.json`）；VDD 用 SetupAPI 建立 `Root\MttVDD` 裝置並安裝驅動（`src/DeviceSetup.cs`，同 devcon install）；ViGEmBus 用 `/exenoui /qn /norestart`；首次啟動缺元件時自動開「必要程式」視窗；記錄由 Couchlight 安裝的項目，解除安裝 Couchlight 時只詢問移除這些。尚未做：`vdd_settings.xml` 只在不存在時放入預設檔，還不會補解析度條目；「檢查元件更新」。
 
 1. **帳密與配對**（不需要下載任何東西，現在的安裝就能用）：產生／匯入帳密、DPAPI 保存、顯示／複製／重設、PIN 配對、已配對清單。
 2. **內嵌管理頁**：下載 WebView2 SDK、自動登入、憑證鎖定。
@@ -150,5 +150,5 @@ Sunshine
 1. 已決定：帳號名稱固定為 `couchlight`。
 2. 已決定：開發者這台電腦直接重設成自動產生的密碼。一般使用者仍提供「輸入原密碼／重設」兩個選項。
 3. 已決定：Sunshine 只安裝正式版（不取 pre-release）。
-4. 待驗證：VDD 建立 root 裝置的確切方式、ViGEmBus 安裝程式的靜默參數、Sunshine 2026.914 的 `/api/pin` 格式。
+4. 已實作，尚未在乾淨電腦上實測：VDD root 裝置建立（SetupAPI）、ViGEmBus 靜默參數 `/exenoui /qn /norestart`、Sunshine MSI 靜默安裝。這台電腦三個都已裝，所以只驗證了下載、雜湊、簽章與「已安裝就不動」。
 5. ViGEmBus 已停止維護，未來可能需要替代方案。目前 Sunshine 的免費手把模擬仍依賴它。

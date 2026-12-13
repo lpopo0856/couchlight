@@ -395,6 +395,88 @@ function Open-SunshineAdmin([switch]$Standalone) {
     } else { $w.Show() }
 }
 
+# ---------------------------------------------------------------- required programs (src/Components.ps1)
+# Checked at most every 30 seconds (it queries devices and installed programs); Reset clears the cache.
+function Get-MissingComponentNames([switch]$Reset) {
+    if ($Reset -or !$script:MissingAt -or ((Get-Date) - $script:MissingAt).TotalSeconds -ge 30) {
+        $script:Missing = @(Get-ComponentState | Where-Object { !$_.Installed } | ForEach-Object { $script:Components[$_.Key].Name })
+        $script:MissingAt = Get-Date
+    }
+    $script:Missing
+}
+
+function Show-ComponentsDialog {
+    $d = New-Dialog (T 'components_title'); $t = $d.Tag
+    $script:Dlg = @{ Form = $d }
+    $intro = New-Label (T 'components_intro'); $intro.MaximumSize = [Drawing.Size]::new(560, 0); $t.Controls.Add($intro)
+    $grid = [Windows.Forms.TableLayoutPanel]@{ AutoSize = $true; ColumnCount = 3; Margin = [Windows.Forms.Padding]::new(0, 8, 0, 8) }
+    $state = @(Get-ComponentState)
+    foreach ($st in $state) {
+        $c = $script:Components[$st.Key]
+        # The pinned version is what Couchlight installs; a copy the user installed may be another version.
+        $name = New-Label $(if ($st.Installed -and !$st.Owned) { $c.Name } else { "$($c.Name) $($c.Version)" }) $script:Ui.Bold; $grid.Controls.Add($name)
+        $status = New-Label $(if ($st.Owned) { T 'comp_installed_by_us' } elseif ($st.Installed) { T 'comp_installed' } else { T 'comp_missing' }) $script:Ui.Bold
+        $status.ForeColor = if ($st.Installed) { $script:Ui.Green } else { $script:Ui.Amber }
+        $grid.Controls.Add($status)
+        $link = [Windows.Forms.LinkLabel]@{ Text = "$(T 'comp_source') · $($c.License)"; AutoSize = $true; Tag = $c.Source; Margin = [Windows.Forms.Padding]::new(3, 3, 3, 0) }
+        $link.Add_LinkClicked({ param($sender) Start-Process $sender.Tag })
+        $grid.Controls.Add($link)
+        $role = New-Label (T "comp_role_$($st.Key)"); $role.ForeColor = $script:Ui.Gray; $role.Margin = [Windows.Forms.Padding]::new(3, 0, 3, 8)
+        $grid.Controls.Add($role); $grid.SetColumnSpan($role, 3)
+    }
+    $t.Controls.Add($grid)
+    $missing = @($state | Where-Object { !$_.Installed })
+    $owned = @($state | Where-Object Owned)
+    if ($missing) {
+        $list = ($missing | ForEach-Object { $c = $script:Components[$_.Key]; "• $($c.Name) $($c.Version) ($($c.License))  $($c.Url)" }) -join "`n"
+        $consent = New-Label (T 'components_consent' $list); $consent.MaximumSize = [Drawing.Size]::new(560, 0); $t.Controls.Add($consent)
+    }
+    $script:Dlg.Status = New-Label ''; $script:Dlg.Status.ForeColor = $script:Ui.Amber; $script:Dlg.Status.MaximumSize = [Drawing.Size]::new(560, 0); $t.Controls.Add($script:Dlg.Status)
+    $row = New-Flow; $t.Controls.Add($row)
+    if ($missing) {
+        $script:Dlg.Keys = ($missing.Key) -join ','
+        $install = New-Button (T 'install_missing') {
+            $f = $script:Dlg.Form
+            $script:Dlg.Status.Text = T 'components_downloading'
+            $f.UseWaitCursor = $true; $f.Enabled = $false
+            try {
+                $r = Invoke-BridgeCli @('components-install', '-Only', $script:Dlg.Keys)
+                if (!$r.Ok) { throw $r.Err }
+                $done = ($script:Dlg.Keys -split ',' | ForEach-Object { $script:Components[$_].Name }) -join ', '
+                $msg = T 'components_done' $done
+                if (Test-Path (Join-Path $script:homeDir 'components-restart.flag')) { $msg += "`n`n" + (T 'components_done_restart') }
+                $msg += "`n`n" + (T 'components_next')
+                Show-Message $msg | Out-Null
+                $f.Close()
+            } catch { $script:Dlg.Status.Text = ''; Show-Message $_.Exception.Message 'Error' | Out-Null }
+            finally { if (!$f.IsDisposed) { $f.Enabled = $true; $f.UseWaitCursor = $false } }
+        } $row
+        $install.Font = $script:Ui.Bold
+        $d.AcceptButton = $install
+    }
+    if ($owned) {
+        New-Button (T 'remove_ours') {
+            $names = (@(Get-OwnedComponents) | ForEach-Object { "• $($script:Components[$_.Key].Name) $($_.Version)" }) -join "`n"
+            if (!$names) { return }
+            if ((Show-Message (T 'components_remove_ask' $names) 'Warning' 'OKCancel') -ne 'OK') { return }
+            $f = $script:Dlg.Form; $f.UseWaitCursor = $true; $f.Enabled = $false
+            try {
+                $r = Invoke-BridgeCli @('components-remove')
+                if (!$r.Ok) { throw $r.Err }
+                Show-Message (T 'components_removed' (($r.Out -replace '^Removed:\s*', '').Trim())) | Out-Null
+                $f.Close()
+            } catch { Show-Message $_.Exception.Message 'Error' | Out-Null }
+            finally { if (!$f.IsDisposed) { $f.Enabled = $true; $f.UseWaitCursor = $false } }
+        } $row | Out-Null
+    }
+    $d.CancelButton = New-Button (T 'close') { $script:Dlg.Form.Close() } $row
+    [void]$d.ShowDialog($script:Form)
+    $d.Dispose()
+    # Opened automatically once when something is missing; after that only from the button.
+    [IO.Directory]::CreateDirectory($script:homeDir) | Out-Null
+    Set-Content -LiteralPath (Join-Path $script:homeDir 'components-seen.txt') -Value $BridgeVersion
+}
+
 # ---------------------------------------------------------------- main window
 function Update-BridgeStatus {
     $s = $script:Rows; $c = $script:Ui
@@ -406,7 +488,12 @@ function Update-BridgeStatus {
         $script:BtnToggle.Text = if ($running) { T 'stop' } else { T 'start' }
         $script:BtnSetup.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($cfg) { [Drawing.FontStyle]::Regular } else { [Drawing.FontStyle]::Bold }))
 
-        if (!$cfg) {
+        $missing = @(Get-MissingComponentNames)
+        $script:BtnComponents.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($missing) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular }))
+        if ($missing) {
+            $script:Hint.Text = T 'missing_components_hint' ($missing -join ', ')
+            $script:Hint.ForeColor = $c.Amber
+        } elseif (!$cfg) {
             $script:Hint.Text = if ($script:ProfileError -and (Test-Path $script:profileFile)) { (T 'the_profile_is_invalid_click_setup') + $script:ProfileError } else { T 'not_set_up_yet_click_setup' }
             $script:Hint.ForeColor = $c.Amber
         } else { $script:Hint.Text = '' }
@@ -509,7 +596,7 @@ function New-BridgeWindow {
 
     # Two sections so Couchlight's own controls are never mixed up with Sunshine's.
     $script:Rows = [ordered]@{}
-    $script:ClientsAt = $null
+    $script:ClientsAt = $null; $script:MissingAt = $null
     $script:Sections = @()
     function New-Section([string]$Title, [string]$Subtitle, $RowDefs) {
         $box = [Windows.Forms.GroupBox]@{ Text = $Title; Font = $c.Bold; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'; Padding = [Windows.Forms.Padding]::new(10, 6, 10, 4); Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10); MinimumSize = [Drawing.Size]::new(620, 0) }
@@ -587,6 +674,7 @@ function New-BridgeWindow {
 
     $foot = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; MaximumSize = [Drawing.Size]::new(620, 0) }
     $root.Controls.Add($foot)
+    $script:BtnComponents = New-Button (T 'components') { Show-ComponentsDialog; [void](Get-MissingComponentNames -Reset); Update-BridgeStatus } $foot
     New-Button (T 'desktop_shortcut') {
         Invoke-WithWait {
             $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Couchlight.lnk'
@@ -607,7 +695,13 @@ function New-BridgeWindow {
         if ((Test-LanguageChanged) -and $script:Form.Enabled -and $script:Form.Visible -and !$script:Form.OwnedForms.Count) { $script:Reopen = $true; $script:Form.Close(); return }
         if ($script:Form -and $script:Form.Enabled) { Update-BridgeStatus }
     })
-    $form.Add_Shown({ Update-BridgeStatus; $script:Timer.Start() })
+    $form.Add_Shown({
+        Update-BridgeStatus; $script:Timer.Start()
+        # First run with something missing: offer to install it.
+        if (!(Test-Path (Join-Path $script:homeDir 'components-seen.txt')) -and @(Get-MissingComponentNames).Count) {
+            $script:Form.BeginInvoke([Action] { Show-ComponentsDialog; [void](Get-MissingComponentNames -Reset); Update-BridgeStatus }) | Out-Null
+        }
+    })
     $form.Add_FormClosed({ $script:Timer.Stop(); $script:Timer.Dispose() })
     $form
 }
