@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — preview
+
+- Renamed from LivingRoom Bridge to **Couchlight**: `Couchlight.cmd`, `Couchlight.ps1`, `Couchlight.lnk` shortcuts and the `%LOCALAPPDATA%\Couchlight` profile folder.
+- Upgrading from 0.2.0: settings in `%LOCALAPPDATA%\LivingRoomBridge` keep working until you rename that folder to `Couchlight` (stop the watcher first). Opening the control panel replaces old `LivingRoom Bridge` shortcuts that point to the same install folder.
+- The watcher lock is scoped to the profile folder, so tests can run beside a live install.
+
 ## 0.2.0 — preview
 
 - Added a bilingual control panel (Traditional Chinese / English) with status, plain-language problems, setup wizard, recovery, sign-in and desktop shortcuts. Ordinary users no longer need the command line.

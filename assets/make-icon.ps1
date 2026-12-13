@@ -1,8 +1,8 @@
-﻿# Regenerates assets\LivingRoomBridge.ico (flat TV face, 16-256 px, PNG-compressed entries).
+﻿# Regenerates assets\Couchlight.ico (flat TV face, 16-256 px, PNG-compressed entries).
 # Usage: pwsh -NoProfile -File .\assets\make-icon.ps1
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
-$out = Join-Path $PSScriptRoot 'LivingRoomBridge.ico'
+$out = Join-Path $PSScriptRoot 'Couchlight.ico'
 
 function RoundRect([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
     $p = [Drawing.Drawing2D.GraphicsPath]::new(); $d = 2 * [Math]::Min($r, [Math]::Min($w, $h) / 2)

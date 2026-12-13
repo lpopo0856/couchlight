@@ -1,10 +1,10 @@
-# LivingRoom Bridge
+# Couchlight
 
 [繁體中文](README.zh-TW.md) · [Setup guide](docs/SETUP.md) · [Test checklist](docs/TESTING.md) · [MIT](LICENSE)
 
-**Keep using your PC. Play Steam on the TV.** LivingRoom Bridge works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and (optionally) game audio goes to the TV while everything else keeps playing on your PC speakers.
+**Keep using your PC. Play Steam on the TV.** Couchlight works with Sunshine, Moonlight and a virtual display: games and Steam Big Picture go to the TV, your desktop stays on your monitors, and (optionally) game audio goes to the TV while everything else keeps playing on your PC speakers.
 
-**v0.2.0 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
+**v0.2.1 preview** · Windows 11 x64 · Steam · Sunshine · PowerShell 7.4+ (free, installed for you if missing)
 
 ```text
 Windows gaming PC
@@ -20,8 +20,8 @@ Windows gaming PC
 
 1. Install [Sunshine](https://github.com/SunshineStream/Sunshine), pair a [Moonlight client](https://moonlight-stream.org/) and confirm ordinary streaming works.
 2. Install **one** EDID-capable virtual monitor, such as the signed [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), then restart Sunshine.
-3. Download and extract this project to a folder you keep (for example `Documents\LivingRoom Bridge`).
-4. Double-click **`LivingRoom Bridge.cmd`**. If PowerShell 7 is missing it offers to install it with winget.
+3. Download and extract this project to a folder you keep (for example `Documents\Couchlight`).
+4. Double-click **`Couchlight.cmd`**. If PowerShell 7 is missing it offers to install it with winget.
 5. Click **Setup…**, check the suggested virtual display and resolution, and click **Save**. The app offers to write the settings into Sunshine (backed up first, administrator approval required) and to start automatically at sign-in.
 6. Click **Desktop shortcut** so you can open the control panel from your desktop next time.
 
@@ -46,7 +46,7 @@ The UI follows the Windows display language (Traditional Chinese or English).
 - Detects every Steam library and moves Big Picture and game windows to the virtual display. Folders such as Wallpaper Engine and SteamVR are excluded by default, and you can add your own.
 - Optionally brings the game to the front so the controller works, and routes game audio to the stream.
 - If Sunshine stops in the middle of a stream, restores your saved monitor layout after 15 seconds.
-- Keeps its settings, recovery data and the original Sunshine settings under `%LOCALAPPDATA%\LivingRoomBridge`.
+- Keeps its settings, recovery data and the original Sunshine settings under `%LOCALAPPDATA%\Couchlight`.
 
 It does not install drivers, replace Sunshine, create another Windows session or send anything over the network.
 
@@ -55,12 +55,12 @@ It does not install drivers, replace Sunshine, create another Windows session or
 Everything in the UI is also available from PowerShell 7:
 
 ```powershell
-pwsh -NoProfile -File .\Bridge.ps1 inspect      # list displays, audio devices and Steam
-pwsh -NoProfile -File .\Bridge.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
-pwsh -NoProfile -File .\Bridge.ps1 apply        # write settings to Sunshine (backs up first)
-pwsh -NoProfile -File .\Bridge.ps1 start        # run the watcher in the background
-pwsh -NoProfile -File .\Bridge.ps1 install      # start at sign-in
-pwsh -NoProfile -File .\Bridge.ps1 status
+pwsh -NoProfile -File .\Couchlight.ps1 inspect      # list displays, audio devices and Steam
+pwsh -NoProfile -File .\Couchlight.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
+pwsh -NoProfile -File .\Couchlight.ps1 apply        # write settings to Sunshine (backs up first)
+pwsh -NoProfile -File .\Couchlight.ps1 start        # run the watcher in the background
+pwsh -NoProfile -File .\Couchlight.ps1 install      # start at sign-in
+pwsh -NoProfile -File .\Couchlight.ps1 status
 ```
 
 If you downloaded the ZIP and run scripts directly, Windows may refuse them as "not digitally signed". Run `Get-ChildItem -Recurse | Unblock-File` in the project folder once, or use the `.cmd` launcher, which handles this. See the [setup guide](docs/SETUP.md) for every command.

@@ -54,7 +54,7 @@ function Write-SunshineConf([string]$Conf, [string[]]$Lines) {
 
 $entry = $script:Entry
 
-if ($Action -eq 'ui') { . "$PSScriptRoot\src\App.ps1"; Show-BridgeApp; return }
+if ($Action -eq 'ui') { Update-LegacyShortcuts; . "$PSScriptRoot\src\App.ps1"; Show-BridgeApp; return }
 
 if ($Action -eq 'inspect') {
     $devices = @(Get-Devices $SunshineLog)
@@ -92,7 +92,7 @@ if ($Action -eq 'setup') {
 }
 
 if ($Action -eq 'status') {
-    "LivingRoom Bridge $BridgeVersion"
+    "Couchlight $BridgeVersion"
     "Profile: $profileFile (exists: $(Test-Path $profileFile))"
     "Running: $(Test-Running)   Login: $(Test-Path $LinkFile)"
     if (Test-Path $profileFile) { "Sunshine settings: $(Get-ApplyState (Read-Profile))" }
@@ -144,7 +144,7 @@ if ($Action -eq 'start') {
 if ($Action -eq 'install') {
     if (Test-Path $LinkFile) { throw 'Login shortcut already exists.' }
     New-BridgeShortcut $LinkFile 'run'
-    "Starts at next sign-in. To start now run: pwsh -File .\Bridge.ps1 start"
+    "Starts at next sign-in. To start now run: pwsh -File .\Couchlight.ps1 start"
     return
 }
 

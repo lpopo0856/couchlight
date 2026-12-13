@@ -1,17 +1,17 @@
-# LivingRoom Bridge
+# Couchlight
 
 [English](README.md) · [設定細節](docs/SETUP.md) · [測試清單](docs/TESTING.md) · [MIT 授權](LICENSE)
 
 **電腦照常用，遊戲在電視上玩。** 這個 Windows 小工具配合 Sunshine、Moonlight 和虛擬螢幕，把 Steam 大螢幕模式和遊戲送到電視，桌面留在原本的螢幕上；也可以讓遊戲聲音送到電視、PC 其他聲音留在本機喇叭。
 
-目前為 **v0.2.0 預覽版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免費，缺少時會協助安裝）。樹莓派只是其中一種 Moonlight 客戶端。
+目前為 **v0.2.1 預覽版**。需要 Windows 11 x64、Steam、Sunshine，以及 PowerShell 7.4 以上（免費，缺少時會協助安裝）。樹莓派只是其中一種 Moonlight 客戶端。
 
 ## 開始使用
 
 1. 安裝 [Sunshine](https://github.com/SunshineStream/Sunshine)，用 [Moonlight](https://moonlight-stream.org/) 完成配對，確認一般串流正常。
 2. 安裝**一台**支援 EDID 的虛擬螢幕，例如已簽署的 [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)，然後重新啟動 Sunshine。
-3. 下載並解壓縮到會長期保留的資料夾，例如 `文件\LivingRoom Bridge`。
-4. 雙擊 **`LivingRoom Bridge.cmd`**。如果沒有 PowerShell 7，它會詢問是否用 winget 安裝。
+3. 下載並解壓縮到會長期保留的資料夾，例如 `文件\Couchlight`。
+4. 雙擊 **`Couchlight.cmd`**。如果沒有 PowerShell 7，它會詢問是否用 winget 安裝。
 5. 按 **設定…**，確認自動選好的虛擬螢幕和解析度，按 **儲存**。程式會詢問是否寫入 Sunshine（會先備份原設定，需要管理員權限），以及是否在登入時自動啟動。
 6. 按 **建立桌面捷徑**，之後從桌面打開控制台。
 
@@ -36,7 +36,7 @@
 - 自動找出所有 Steam 遊戲庫，把大螢幕模式和遊戲視窗移到虛擬螢幕。預設排除 Wallpaper Engine、SteamVR 等非遊戲程式，也可以自行新增。
 - 可選擇在遊戲啟動時切換焦點（讓手把有反應），以及遊戲音訊分流。
 - 串流中 Sunshine 意外停止時，15 秒後還原本機螢幕排列。
-- 設定、還原資料和 Sunshine 原設定的備份都放在 `%LOCALAPPDATA%\LivingRoomBridge`。
+- 設定、還原資料和 Sunshine 原設定的備份都放在 `%LOCALAPPDATA%\Couchlight`。
 
 不安裝驅動、不取代 Sunshine、不建立第二個 Windows 工作階段，也不會連線到網路。
 
@@ -45,12 +45,12 @@
 介面裡的功能也可以用 PowerShell 7 執行：
 
 ```powershell
-pwsh -NoProfile -File .\Bridge.ps1 inspect      # 列出螢幕、音訊裝置和 Steam
-pwsh -NoProfile -File .\Bridge.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
-pwsh -NoProfile -File .\Bridge.ps1 apply        # 寫入 Sunshine（先備份）
-pwsh -NoProfile -File .\Bridge.ps1 start        # 在背景啟動監控
-pwsh -NoProfile -File .\Bridge.ps1 install      # 登入時自動啟動
-pwsh -NoProfile -File .\Bridge.ps1 status
+pwsh -NoProfile -File .\Couchlight.ps1 inspect      # 列出螢幕、音訊裝置和 Steam
+pwsh -NoProfile -File .\Couchlight.ps1 setup -Width 2560 -Height 1440 -Hz 60 -Focus [-Audio]
+pwsh -NoProfile -File .\Couchlight.ps1 apply        # 寫入 Sunshine（先備份）
+pwsh -NoProfile -File .\Couchlight.ps1 start        # 在背景啟動監控
+pwsh -NoProfile -File .\Couchlight.ps1 install      # 登入時自動啟動
+pwsh -NoProfile -File .\Couchlight.ps1 status
 ```
 
 如果下載 ZIP 後直接執行腳本，Windows 可能以「未經數位簽署」拒絕執行。請在專案資料夾執行一次 `Get-ChildItem -Recurse | Unblock-File`，或改用 `.cmd` 啟動檔，它已處理這個問題。所有命令見[設定細節](docs/SETUP.md)。

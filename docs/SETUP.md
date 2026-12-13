@@ -1,6 +1,6 @@
 # Operator guide
 
-Most people only need the control panel (`LivingRoom Bridge.cmd`). This page explains what it does underneath, for troubleshooting and for command-line use.
+Most people only need the control panel (`Couchlight.cmd`). This page explains what it does underneath, for troubleshooting and for command-line use.
 
 ## Before connecting
 
@@ -9,7 +9,7 @@ Use a normal Windows 11 x64 desktop session with Steam installed. PowerShell 7.4
 1. Confirm a working Sunshine / Moonlight pair. Install a signed virtual display driver separately and verify its signature, publisher and release hash. Enable a single virtual display whose EDID differs from every other display, and confirm the desired resolution and refresh rate are supported.
 2. In Windows Display settings disconnect just the virtual display, leaving the driver installed. Restart Sunshine and confirm its log lists the virtual display even while inactive. If it is absent, stop here. Never select a physical monitor as a substitute.
 3. Run **Setup…** in the UI, or `inspect` then `setup` on the command line. Both read the display inventory from Sunshine's English log and reject duplicate EDID codes. Command-line options `-SunshineLog 'D:\Tools\Sunshine\config\sunshine.log'` and `-SteamPath 'D:\Steam'` cover nonstandard locations.
-4. Setup writes `settings.json` and `sunshine-snippet.txt` to `%LOCALAPPDATA%\LivingRoomBridge`. **Apply to Sunshine** (or `apply`) then, with administrator approval:
+4. Setup writes `settings.json` and `sunshine-snippet.txt` to `%LOCALAPPDATA%\Couchlight`. **Apply to Sunshine** (or `apply`) then, with administrator approval:
    - saves the current `sunshine.conf` once as `sunshine-original.conf` in that folder,
    - replaces only the keys it manages (`output_name`, `dd_*`, `audio_sink`) and keeps every other line,
    - restarts the Sunshine service, which ends any stream.
@@ -35,7 +35,7 @@ The watcher writes the current problem, if any, to `health.txt`; the UI shows it
 
 ## Commands
 
-Run `pwsh -NoProfile -File .\Bridge.ps1 COMMAND`. If Windows blocks the downloaded scripts, run `Get-ChildItem -Recurse | Unblock-File` once in the project folder.
+Run `pwsh -NoProfile -File .\Couchlight.ps1 COMMAND`. If Windows blocks the downloaded scripts, run `Get-ChildItem -Recurse | Unblock-File` once in the project folder.
 
 | Command | Effect |
 |---|---|
@@ -59,4 +59,4 @@ Session detection depends on Sunshine's English `CLIENT CONNECTED` / `CLIENT DIS
 
 Disconnect Moonlight and wait for Sunshine's display rollback. Click **Recover** (or run `restore`). If audio restores remain pending, open each listed game while not streaming and recover again. Run `uninstall` (or turn off start at sign-in) before moving the folder. Use **Restore original Sunshine settings** (`unapply`) and revert Moonlight's host audio option. Disable the extra display in Windows if needed. This tool never removes drivers.
 
-If the watcher cannot run, remove the LivingRoom Bridge shortcut from `shell:startup` and use Windows Sound → Volume mixer to return affected apps to Default. Never upload your settings, journal or logs.
+If the watcher cannot run, remove the Couchlight shortcut from `shell:startup` and use Windows Sound → Volume mixer to return affected apps to Default. Never upload your settings, journal or logs.

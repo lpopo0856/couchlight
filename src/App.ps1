@@ -1,4 +1,4 @@
-﻿# Control panel and setup wizard. Started with: Bridge.ps1 ui
+﻿# Control panel and setup wizard. Started with: Couchlight.ps1 ui
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Path "$PSScriptRoot\DesktopTools.cs"
 Add-Type -Path "$PSScriptRoot\Endpoint.cs"
@@ -18,20 +18,20 @@ $script:Ui = @{
 }
 
 function Show-Message([string]$Text, [string]$Kind = 'Information', [string]$Buttons = 'OK') {
-    [Windows.Forms.MessageBox]::Show($Text, 'LivingRoom Bridge', $Buttons, $Kind)
+    [Windows.Forms.MessageBox]::Show($Text, 'Couchlight', $Buttons, $Kind)
 }
 
-# Runs Bridge.ps1 in a hidden child process and keeps the window responsive.
+# Runs Couchlight.ps1 in a hidden child process and keeps the window responsive.
 function Invoke-BridgeCli([string[]]$Arguments) {
     $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
     try {
         $argList = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$($script:Entry)`"") + $Arguments
-        if ($script:homeDir -ne (Join-Path $env:LOCALAPPDATA 'LivingRoomBridge')) { $argList += @('-ProfileDir', "`"$($script:homeDir)`"") }
+        $argList += @('-ProfileDir', "`"$($script:homeDir)`"")
         $p = Start-Process (Get-PwshPath) -ArgumentList $argList -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         while (!$p.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
         $p.WaitForExit()
         $e = (Get-Content $err -Raw) -replace '\x1b\[[0-9;]*m', ''
-        [pscustomobject]@{ Ok = $p.ExitCode -eq 0 -and !$e; Out = (Get-Content $out -Raw); Err = ($e -replace '(?m)^.*Bridge\.ps1:\s*', '').Trim() }
+        [pscustomobject]@{ Ok = $p.ExitCode -eq 0 -and !$e; Out = (Get-Content $out -Raw); Err = ($e -replace '(?m)^.*Couchlight\.ps1:\s*', '').Trim() }
     } finally { Remove-Item $out, $err -ErrorAction SilentlyContinue }
 }
 
@@ -66,7 +66,7 @@ function Show-SetupDialog {
     $outputs = @(Get-Outputs | Where-Object { !$_.Microphone } | Sort-Object { !$_.Suggested }, Name)
 
     $dlg = [Windows.Forms.Form]@{
-        Text = T 'LivingRoom Bridge 設定' 'LivingRoom Bridge setup'; Font = $script:Ui.Font; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
+        Text = T 'Couchlight 設定' 'Couchlight setup'; Font = $script:Ui.Font; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
         FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; StartPosition = 'CenterParent'; Padding = [Windows.Forms.Padding]::new(14)
     }
     if (Test-Path $script:IconFile) { $dlg.Icon = [Drawing.Icon]::new($script:IconFile) }
@@ -240,7 +240,7 @@ function Update-BridgeStatus {
 function New-BridgeWindow {
     $c = $script:Ui
     $form = [Windows.Forms.Form]@{
-        Text = 'LivingRoom Bridge'; Font = $c.Font; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
+        Text = 'Couchlight'; Font = $c.Font; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'
         FormBorderStyle = 'FixedSingle'; MaximizeBox = $false; StartPosition = 'CenterScreen'; Padding = [Windows.Forms.Padding]::new(14)
     }
     if (Test-Path $script:IconFile) { $form.Icon = [Drawing.Icon]::new($script:IconFile) }
@@ -249,7 +249,7 @@ function New-BridgeWindow {
     $form.Controls.Add($root)
 
     $head = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; WrapContents = $false; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 6) }
-    $head.Controls.Add((New-Label 'LivingRoom Bridge' $c.Title))
+    $head.Controls.Add((New-Label 'Couchlight' $c.Title))
     $ver = New-Label "v$BridgeVersion"; $ver.ForeColor = $c.Gray; $ver.Margin = [Windows.Forms.Padding]::new(0, 10, 0, 0)
     $head.Controls.Add($ver); $root.Controls.Add($head)
 
@@ -286,7 +286,7 @@ function New-BridgeWindow {
     $script:BtnAuto = New-Button '…' {
         Invoke-WithWait {
             if (Test-Path $script:LinkFile) {
-                if (!(Test-OwnShortcut $script:LinkFile)) { throw (T '開機捷徑指向其他位置的 LivingRoom Bridge，未變更。' 'The sign-in shortcut points to another copy of LivingRoom Bridge; left unchanged.') }
+                if (!(Test-OwnShortcut $script:LinkFile)) { throw (T '開機捷徑指向其他位置的 Couchlight，未變更。' 'The sign-in shortcut points to another copy of Couchlight; left unchanged.') }
                 Remove-Item -LiteralPath $script:LinkFile
             } else { New-BridgeShortcut $script:LinkFile 'run' }
         }
@@ -300,7 +300,7 @@ function New-BridgeWindow {
     } $bar | Out-Null
     New-Button (T '建立桌面捷徑' 'Desktop shortcut') {
         Invoke-WithWait {
-            $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'LivingRoom Bridge.lnk'
+            $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Couchlight.lnk'
             New-BridgeShortcut $path 'ui'
             Show-Message ((T '已建立：' 'Created: ') + $path) | Out-Null
         }
@@ -320,7 +320,7 @@ function New-BridgeWindow {
 }
 
 function Show-BridgeApp {
-    $mutex = [Threading.Mutex]::new($false, 'Local\LivingRoomBridgeUI')
+    $mutex = [Threading.Mutex]::new($false, 'Local\CouchlightUI')
     if (!$mutex.WaitOne(0)) { return }
     try {
         [void][Windows.Forms.Application]::SetHighDpiMode([Windows.Forms.HighDpiMode]::PerMonitorV2)

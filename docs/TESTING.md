@@ -13,7 +13,7 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] Turn each physical monitor off and back on. Check stream statistics for sustained frame loss.
 - [ ] Disconnect without quitting the game. Confirm display rollback and local sound. Repeat with the game closed first, then reopen it locally for pending restoration.
 - [ ] Test session resume, network loss, stopping Sunshine and the next sign-in. Record any incomplete restoration.
-- [ ] Open the control panel with `LivingRoom Bridge.cmd`, run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
+- [ ] Open the control panel with `Couchlight.cmd`, run Setup and Apply, and confirm the original settings were saved as `sunshine-original.conf`.
 - [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
 - [ ] Open a program listed under Not games during a stream. Confirm it is not moved or rerouted.
 - [ ] Stop and uninstall, then use Restore original Sunshine settings. Confirm the shortcut was removed and `sunshine.conf` matches the original values.

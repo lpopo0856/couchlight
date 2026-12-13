@@ -1,6 +1,6 @@
 # GitHub repository settings
 
-Suggested slug: `livingroom-bridge`
+Suggested slug: `couchlight`
 
 **About**
 
@@ -12,15 +12,15 @@ Windows companion for Sunshine and Moonlight. Move Steam Big Picture and games t
 sunshine moonlight moonlight-qt game-streaming steam steam-big-picture virtual-display virtual-display-driver headless-gaming couch-gaming windows-11 powershell csharp audio-routing multi-monitor raspberry-pi remote-play htpc
 ```
 
-**Release title** — LivingRoom Bridge v0.2.0-preview
+**Release title** — Couchlight v0.2.1-preview
 
 **Release notes**
 
-This preview adds a control panel and setup wizard, so no command line is needed. It applies an extended-display profile to Sunshine (with backup and undo), places Steam Big Picture and games on a virtual monitor, and supports opt-in Windows audio routing and launch focus. Double-click `LivingRoom Bridge.cmd` to start. No drivers are distributed. Hardware feedback is welcome.
+This preview adds a control panel and setup wizard, so no command line is needed. It applies an extended-display profile to Sunshine (with backup and undo), places Steam Big Picture and games on a virtual monitor, and supports opt-in Windows audio routing and launch focus. Double-click `Couchlight.cmd` to start. No drivers are distributed. Hardware feedback is welcome.
 
 ## 發佈前檢查
 
-1. 只上傳 LivingRoom-Bridge 目錄內的檔案，包含 .github、.gitignore 和 LICENSE。請勿上傳上一層的 PC 備份、舊版工具或 SSH 檔案。
+1. 只上傳 Couchlight 目錄內的檔案，包含 .github、.gitignore 和 LICENSE。請勿上傳上一層的 PC 備份、舊版工具或 SSH 檔案。
 2. 建立空白 GitHub repo。專案已有 README、MIT LICENSE 及 .gitignore，不必重複建立。預設分支建議使用 main。
 3. 發佈前檢查 git status 和 git diff --cached。確認沒有私人資料，使用公開或 GitHub noreply 信箱提交。
 4. 在 About 填入上方描述與 Topics。這些值不會因上傳 README 而自動套用。

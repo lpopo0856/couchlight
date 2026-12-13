@@ -1,13 +1,18 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.2.0-preview'
+$script:BridgeVersion = '0.2.1-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
-$script:Entry = Join-Path $script:AppRoot 'Bridge.ps1'
-$script:MutexName = 'Local\LivingRoomBridge-v1'
-$script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'LivingRoom Bridge.lnk'
-$script:IconFile = Join-Path $script:AppRoot 'assets\LivingRoomBridge.ico'
+$script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
+$script:MutexName = 'Local\Couchlight-v1'
+$script:LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'Couchlight.lnk'
+$script:IconFile = Join-Path $script:AppRoot 'assets\Couchlight.ico'
 
 function Initialize-BridgePaths([string]$Dir) {
-    if (!$Dir) { $Dir = Join-Path $env:LOCALAPPDATA 'LivingRoomBridge' }
+    if (!$Dir) {
+        # 0.2.0 and earlier used LivingRoomBridge; keep using it until the user moves it.
+        $Dir = Join-Path $env:LOCALAPPDATA 'Couchlight'
+        $legacy = Join-Path $env:LOCALAPPDATA 'LivingRoomBridge'
+        if (!(Test-Path -LiteralPath $Dir) -and (Test-Path -LiteralPath $legacy)) { $Dir = $legacy }
+    }
     $script:homeDir = $Dir
     $script:profileFile = Join-Path $Dir 'settings.json'
     $script:journal = Join-Path $Dir 'routes.json'
@@ -18,18 +23,23 @@ function Initialize-BridgePaths([string]$Dir) {
     $script:eventsFile = Join-Path $Dir 'events.log'
     $script:originalConf = Join-Path $Dir 'sunshine-original.conf'
     # One watcher per profile. The default profile keeps the original name; other folders (tests, -ProfileDir) get their own.
-    $real = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'LivingRoomBridge'
-    $script:MutexName = if ($Dir -eq $real) { 'Local\LivingRoomBridge-v1' } else {
+    $local = [Environment]::GetFolderPath('LocalApplicationData')
+    $script:MutexName = if ($Dir -in (Join-Path $local 'Couchlight'), (Join-Path $local 'LivingRoomBridge')) { 'Local\Couchlight-v1' } else {
         $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Dir.ToLowerInvariant()))).Substring(0, 12)
-        "Local\LivingRoomBridge-v1-$hash"
+        "Local\Couchlight-v1-$hash"
     }
 }
 
 function Get-PwshPath { Join-Path $PSHOME 'pwsh.exe' }
 
 function Test-Running {
-    $lock = $null
-    if ([Threading.Mutex]::TryOpenExisting($script:MutexName, [ref]$lock)) { $lock.Dispose(); return $true }
+    $names = @($script:MutexName)
+    # A 0.2.0 watcher (LivingRoom Bridge) may still be running after an in-place upgrade.
+    if ($script:MutexName -eq 'Local\Couchlight-v1') { $names += 'Local\LivingRoomBridge-v1' }
+    foreach ($name in $names) {
+        $lock = $null
+        if ([Threading.Mutex]::TryOpenExisting($name, [ref]$lock)) { $lock.Dispose(); return $true }
+    }
     $false
 }
 
@@ -142,11 +152,25 @@ function New-BridgeShortcut([string]$Path, [string]$Action) {
     $link.WorkingDirectory = $script:AppRoot
     $link.WindowStyle = 7
     if (Test-Path -LiteralPath $script:IconFile) { $link.IconLocation = "$($script:IconFile),0" }
-    $link.Description = 'LivingRoom Bridge'
+    $link.Description = 'Couchlight'
     $link.Save()
 }
 
 function Test-OwnShortcut([string]$Path) {
     if (!(Test-Path -LiteralPath $Path)) { return $false }
     (New-Object -ComObject WScript.Shell).CreateShortcut($Path).Arguments.Contains($script:Entry)
+}
+
+# 0.2.0 shortcuts were named 'LivingRoom Bridge' and started Bridge.ps1. Replace the ones that belong to this folder.
+function Update-LegacyShortcuts {
+    $shell = New-Object -ComObject WScript.Shell
+    $pairs = @(
+        @((Join-Path ([Environment]::GetFolderPath('Startup')) 'LivingRoom Bridge.lnk'), $script:LinkFile, 'run'),
+        @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'LivingRoom Bridge.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Couchlight.lnk'), 'ui'))
+    foreach ($p in $pairs) {
+        if (!(Test-Path -LiteralPath $p[0])) { continue }
+        if (!$shell.CreateShortcut($p[0]).Arguments.Contains((Join-Path $script:AppRoot 'Bridge.ps1'))) { continue }
+        if (!(Test-Path -LiteralPath $p[1])) { New-BridgeShortcut $p[1] $p[2] }
+        Remove-Item -LiteralPath $p[0]
+    }
 }

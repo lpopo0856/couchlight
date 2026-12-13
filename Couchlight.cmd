@@ -1,5 +1,5 @@
 @echo off
-rem Double-click to open LivingRoom Bridge. Finds PowerShell 7.4+ and starts the control panel.
+rem Double-click to open Couchlight. Finds PowerShell 7.4+ and starts the control panel.
 setlocal
 set "PS="
 for %%P in (pwsh.exe) do set "PS=%%~$PATH:P"
@@ -10,12 +10,12 @@ if defined PS (
   if errorlevel 1 set "PS="
 )
 if not defined PS goto :needpwsh
-start "" "%PS%" -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Bridge.ps1" ui
+start "" "%PS%" -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0Couchlight.ps1" ui
 exit /b 0
 
 :needpwsh
 echo.
-echo  LivingRoom Bridge needs PowerShell 7.4 or later.
+echo  Couchlight needs PowerShell 7.4 or later.
 echo  It is a free Microsoft download: https://aka.ms/powershell
 echo.
 choice /c YN /m " Install it now with winget"

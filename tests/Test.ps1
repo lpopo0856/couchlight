@@ -88,18 +88,24 @@ if ($IsWindows) {
         $sample | Set-Content "$tmp\sunshine.log"
         'gamepad_driver = all' | Set-Content "$tmp\sunshine.conf"
         function Read-Host($Prompt) { if ($Prompt -like 'Save local*') {return 'YES'}; '0' }
-        & "$root\Bridge.ps1" setup -SunshineLog "$tmp\sunshine.log" -SteamPath $tmp -Width 1920 -Height 1080 6>$null | Out-Null
-        $preview=& "$root\Bridge.ps1" preview
+        & "$root\Couchlight.ps1" setup -SunshineLog "$tmp\sunshine.log" -SteamPath $tmp -Width 1920 -Height 1080 6>$null | Out-Null
+        $preview=& "$root\Couchlight.ps1" preview
         Check ($preview -contains 'dd_manual_resolution = 1920x1080') 'Setup and preview'
         Check ((Get-Content "$tmp\sunshine.log" -Raw).Trim() -eq $sample.Trim()) 'Source untouched'
-        $saved=Get-Content "$tmp\LivingRoomBridge\settings.json" -Raw | ConvertFrom-Json
+        $saved=Get-Content "$tmp\Couchlight\settings.json" -Raw | ConvertFrom-Json
         Check ($saved.schema -eq 2 -and $saved.excludes -contains 'wallpaper_engine') 'New profiles include default exclusions'
-        Check ((& "$root\Bridge.ps1" status) -match 'Sunshine settings: pending') 'Status reports pending apply'
+        Check ((& "$root\Couchlight.ps1" status) -match 'Sunshine settings: pending') 'Status reports pending apply'
         Merge-SunshineConfig @('gamepad_driver = all') $preview | Set-Content "$tmp\sunshine.conf"
-        Check ((& "$root\Bridge.ps1" apply) -match 'already') 'Apply is a no-op when settings match'
+        Check ((& "$root\Couchlight.ps1" apply) -match 'already') 'Apply is a no-op when settings match'
 
         . "$root\src\Common.ps1"
-        Initialize-BridgePaths
+        $legacyTmp=Join-Path $tmp 'legacy'; [void][IO.Directory]::CreateDirectory("$legacyTmp\LivingRoomBridge")
+        $env:LOCALAPPDATA=$legacyTmp; Initialize-BridgePaths
+        Check ($homeDir -eq "$legacyTmp\LivingRoomBridge") 'Falls back to the 0.2.0 profile folder'
+        [void][IO.Directory]::CreateDirectory("$legacyTmp\Couchlight"); Initialize-BridgePaths
+        Check ($homeDir -eq "$legacyTmp\Couchlight") 'Prefers the Couchlight profile folder'
+        $env:LOCALAPPDATA=$tmp; Initialize-BridgePaths
+        Check ($MutexName -like 'Local\Couchlight-v1-*') 'Test profile gets its own watcher lock'
         . "$root\src\App.ps1"
         # Fail the test instead of showing WinForms' "unhandled exception" dialog.
         [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
