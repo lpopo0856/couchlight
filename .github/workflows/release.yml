@@ -43,7 +43,7 @@ jobs:
           $zip = "Couchlight-v$env:VERSION.zip"
           git archive --format=zip --prefix=Couchlight/ -o $zip HEAD
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          Set-Content SHA256SUMS.txt "$hash  $zip" -Encoding ascii
+          [IO.File]::WriteAllText("$PWD/SHA256SUMS.txt", "$hash  $zip`n")  # LF, so sha256sum -c works on Linux and macOS
           Get-Content SHA256SUMS.txt
           "ZIP=$zip" >> $env:GITHUB_ENV
 
