@@ -14,7 +14,7 @@ Use a normal Windows 11 x64 desktop session with Steam installed. PowerShell 7.4
    - replaces only the keys it manages (`output_name`, `dd_*`, `audio_sink`) and keeps every other line,
    - restarts the Sunshine service, which ends any stream.
    It does nothing when Sunshine already has the same values. `unapply` (or **Restore original Sunshine settings** in Setup) puts the original values of those keys back.
-5. Match Moonlight's resolution and refresh rate and enable game optimization. Start the watcher while not streaming, then connect. The watcher finds the virtual display by EDID rather than Windows display number. Sunshine must support `ensure_active` and `dd_config_revert_on_disconnect`.
+5. Match Moonlight's resolution and refresh rate and enable game optimization. If the client's screen does not run at exactly 60 Hz (a TV's 1440p mode is often 59.95 Hz), use its real rate with up to three decimals, and add the same mode to the virtual display driver; otherwise a frame is dropped every few seconds to minutes. Start the watcher while not streaming, then connect. The watcher finds the virtual display by EDID rather than Windows display number. Sunshine must support `ensure_active` and `dd_config_revert_on_disconnect`.
 6. **Not games** (`excludes` in settings.json) lists folder names directly under a Steam library's `steamapps\common`, or full paths of folders or executables. Defaults: `wallpaper_engine`, `SteamVR`, `Steamworks Shared`, `Steam Controller Configs`. To include non-Steam games, add absolute folders containing only games to `extraRoots`. Restart the watcher after editing settings.json by hand; the UI does this for you.
 
 ## Audio

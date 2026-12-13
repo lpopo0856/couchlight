@@ -52,6 +52,11 @@ $cfg.sink='{0.0.0.00000000}.{00000000-0000-0000-0000-000000000002}'
 Check ((Get-SunshineLines $cfg) -contains "audio_sink = $($cfg.sink)") 'audio_sink written for the virtual speaker'
 $v2=$cfg.Clone(); $v2.schema=2; $v2.audio=$false
 Check ((Get-SunshineLines $v2) -contains "audio_sink = $($cfg.sink)") '0.2 profile with routing off still hands audio to Sunshine'
+$frac=$cfg.Clone(); $frac.hz=[decimal]'59.95'  # PowerShell converts this via double: 59.950000000000002842
+Check ((Get-SunshineLines $frac) -contains 'dd_manual_refresh_rate = 59.95') 'Fractional refresh rate written'
+$fromJson=($frac | ConvertTo-Json | ConvertFrom-Json)
+Check ((Get-SunshineLines $fromJson) -contains 'dd_manual_refresh_rate = 59.95') 'Fractional refresh rate survives settings.json'
+foreach ($badHz in '59.9999','0.5','1000','60Hz') { $copy=$cfg.Clone(); $copy.hz=$badHz; $blocked=$false; try {Test-Settings $copy} catch {$blocked=$true}; Check $blocked "Rejects hz $badHz" }
 foreach ($bad in @(@{hz=("60" + [char]10 + 'invalid')}, @{excludes=@("a`nb")}, @{excludes=@('*')}, @{schema=4}, @{displaySafety='yes'}, @{sink='speakers'})) {
     $copy=$cfg.Clone(); foreach ($k in $bad.Keys) {$copy[$k]=$bad[$k]}
     $blocked=$false

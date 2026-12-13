@@ -70,9 +70,11 @@ function Test-Settings($Config) {
         $Config.displayId -notmatch '^\{[a-f0-9-]{36}\}$' -or
         $Config.log -notmatch '^[A-Z]:\\[^\r\n]+\.log$' -or
         $Config.steam -notmatch '^[A-Z]:\\[^\r\n]+$') { throw 'Invalid profile. Run setup again.' }
-    foreach ($key in 'width','height','hz') {
+    foreach ($key in 'width','height') {
         if ($Config.$key -notmatch '^[1-9][0-9]{0,4}$') { throw "Invalid $key" }
     }
+    # Fractional rates (e.g. 59.95) let the virtual display match a TV that does not run at exactly 60 Hz.
+    if ((Format-RefreshRate $Config.hz) -notmatch '^[1-9][0-9]{0,2}(\.[0-9]{1,3})?$') { throw 'Invalid hz' }
     if ($Config.focus -isnot [bool]) { throw 'Expected boolean for focus' }
     # 'audio' (per-app routing) existed up to 0.2.x; old profiles may still carry it.
     if ($null -ne $Config.audio -and $Config.audio -isnot [bool]) { throw 'Expected boolean for audio' }
@@ -86,6 +88,14 @@ function Test-Settings($Config) {
     if ($null -ne $Config.displaySafety -and $Config.displaySafety -isnot [bool]) { throw 'Expected boolean for displaySafety' }
 }
 
+# Shortest invariant text for a refresh rate: 60 -> "60", 59.95 -> "59.95". Strings and numbers from settings.json both work.
+function Format-RefreshRate($Value) {
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $number = 0.0
+    if (![double]::TryParse("$Value", [Globalization.NumberStyles]::AllowDecimalPoint, $inv, [ref]$number)) { return "$Value" }
+    $number.ToString('R', $inv)
+}
+
 function Get-SunshineLines($Config) {
     Test-Settings $Config
     "output_name = $($Config.displayId)"
@@ -93,7 +103,7 @@ function Get-SunshineLines($Config) {
     'dd_resolution_option = manual'
     "dd_manual_resolution = $($Config.width)x$($Config.height)"
     'dd_refresh_rate_option = manual'
-    "dd_manual_refresh_rate = $($Config.hz)"
+    "dd_manual_refresh_rate = $(Format-RefreshRate $Config.hz)"
     'dd_config_revert_on_disconnect = enabled'
     'dd_config_revert_delay = 1500'
     # Sunshine moves all host audio to this sink while streaming and switches back afterwards.

@@ -91,15 +91,15 @@ function Show-SetupDialog {
     Add-Row (T '虛擬螢幕' 'Virtual display') $displayBox (T '選擇 Sunshine 要串流的虛擬螢幕，不要選實體螢幕。' 'Pick the virtual display Sunshine should stream. Never pick a physical monitor.')
 
     $mode = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; WrapContents = $false; Margin = [Windows.Forms.Padding]::new(0) }
-    function New-Number([int]$Min, [int]$Max, [int]$Width, [int]$Value) {
-        $n = [Windows.Forms.NumericUpDown]::new(); $n.Width = $Width
-        $n.Maximum = $Max; $n.Minimum = $Min; $n.Value = [Math]::Min($Max, [Math]::Max($Min, $Value)); $n
+    function New-Number([int]$Min, [int]$Max, [int]$Width, [decimal]$Value, [int]$Decimals = 0) {
+        $n = [Windows.Forms.NumericUpDown]::new(); $n.Width = $Width; $n.DecimalPlaces = $Decimals
+        $n.Maximum = $Max; $n.Minimum = $Min; $n.Value = [Math]::Min([decimal]$Max, [Math]::Max([decimal]$Min, $Value)); $n
     }
     $w = New-Number 320 16384 80 $(if ($cfg) { $cfg.width } else { 1920 })
     $h = New-Number 200 16384 80 $(if ($cfg) { $cfg.height } else { 1080 })
-    $hz = New-Number 1 500 60 $(if ($cfg) { $cfg.hz } else { 60 })
+    $hz = New-Number 1 500 70 $(if ($cfg) { [decimal][double]$cfg.hz } else { 60 }) 2
     $mode.Controls.AddRange(@($w, (New-Label '×'), $h, (New-Label '@'), $hz, (New-Label 'Hz')))
-    Add-Row (T '解析度' 'Resolution') $mode (T '和 Moonlight 用戶端設定相同。' 'Match your Moonlight client settings.')
+    Add-Row (T '解析度' 'Resolution') $mode (T '和 Moonlight 用戶端設定相同。電視不是剛好 60 Hz 時（例如 59.95），填電視的實際更新率可避免週期性掉幀。' 'Match your Moonlight client settings. If the TV is not exactly 60 Hz (e.g. 59.95), enter its real rate to avoid periodic frame drops.')
 
     $focus = [Windows.Forms.CheckBox]@{ Text = T '遊戲啟動時自動切換焦點（讓手把有反應）' 'Bring games to the front at launch (controller input)'; AutoSize = $true; Checked = $(if ($cfg) { $cfg.focus } else { $true }) }
     Add-Row (T '焦點' 'Focus') $focus ''
@@ -132,7 +132,7 @@ function Show-SetupDialog {
         try {
             $sink = if ($sinkBox.SelectedIndex -ge 0 -and $sinkBox.SelectedIndex -lt $outputs.Count) { $outputs[$sinkBox.SelectedIndex].Id } else { '' }
             $new = New-BridgeProfile -Device $devices[$displayBox.SelectedIndex] -Log $log -Steam (Get-SteamPath) `
-                -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([int]$hz.Value) -Sink $sink -Focus $focus.Checked `
+                -Width ([int]$w.Value) -Height ([int]$h.Value) -Hz ([decimal]$hz.Value) -Sink $sink -Focus $focus.Checked `
                 -Excludes @($ex.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -ExtraRoots @(if ($cfg) { $cfg.extraRoots }) `
                 -DisplaySafety $(if ($cfg -and $null -ne $cfg.displaySafety) { $cfg.displaySafety } else { $true })
             $script:SetupResult = $new

@@ -8,7 +8,7 @@ param(
     [string]$SteamPath,
     [ValidateRange(320,16384)][int]$Width=2560,
     [ValidateRange(200,16384)][int]$Height=1440,
-    [ValidateRange(1,500)][int]$Hz=60,
+    [ValidateRange(1,500)][decimal]$Hz=60,
     [switch]$Focus,
     [string]$ProfileDir
 )

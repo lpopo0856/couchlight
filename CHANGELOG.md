@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — preview
+
+- The refresh rate accepts decimals such as `59.95`. Many TVs run a 1440p mode at 59.95 Hz, not 60; streaming exactly 60 fps to them drops a frame about every 20 seconds, which shows as a small periodic stutter. Set Couchlight and the virtual display to the TV's real rate (the display driver must offer that mode, for example `<refresh_rate>59.95</refresh_rate>` in Virtual Display Driver's `vdd_settings.xml`).
+
 ## 0.3.0 — preview
 
 - **Removed per-app audio routing.** Some games pick an output device at launch and ignore later changes, so game audio could stay on the PC. Setup now has a single *TV audio* choice: Couchlight writes it to Sunshine as `audio_sink`, and Sunshine moves all PC audio to the TV while streaming and switches back after you disconnect.
