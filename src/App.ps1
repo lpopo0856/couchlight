@@ -177,7 +177,7 @@ function Update-BridgeStatus {
         $running = Test-Running
         $script:BtnToggle.Enabled = [bool]$cfg -or $running
         $script:BtnToggle.Text = if ($running) { T '停止監控' 'Stop watcher' } else { T '啟動監控' 'Start watcher' }
-        $script:BtnSetup.Font = if ($cfg) { $c.Font } else { $c.Bold }
+        $script:BtnSetup.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($cfg) { [Drawing.FontStyle]::Regular } else { [Drawing.FontStyle]::Bold }))
 
         if (!$cfg) {
             $script:Hint.Text = if ($script:ProfileError -and (Test-Path $script:profileFile)) { (T '設定檔有問題，請按「設定」重新設定：' 'The profile is invalid. Click Setup to recreate it: ') + $script:ProfileError } else { T '尚未設定。按「設定…」開始，大約一分鐘。' 'Not set up yet. Click "Setup…" to begin; it takes about a minute.' }
@@ -190,8 +190,14 @@ function Update-BridgeStatus {
         $svc = Get-Service SunshineService -ErrorAction SilentlyContinue
         $proc = [bool](Get-Process sunshine -ErrorAction SilentlyContinue)
         if ($proc) { Set-Row 'sun' (T '執行中' 'Running') $c.Green }
-        elseif ($svc) { Set-Row 'sun' "$($svc.Status)" $c.Red }
+        elseif ($svc -and $svc.Status -eq 'Stopped') { Set-Row 'sun' (T '已停止' 'Stopped') $(if ($svc.StartType -eq 'Automatic') { $c.Red } else { $c.Gray }) }
+        elseif ($svc) { Set-Row 'sun' "$($svc.Status)" $c.Amber }
         else { Set-Row 'sun' (T '找不到' 'Not found') $c.Red }
+        $script:BtnSun.Enabled = [bool]$svc; $script:BtnSunAuto.Enabled = [bool]$svc
+        $script:BtnSun.Text = if ($proc -or ($svc -and $svc.Status -ne 'Stopped')) { T '停止 Sunshine' 'Stop Sunshine' } else { T '啟動 Sunshine' 'Start Sunshine' }
+        $sunAuto = $svc -and $svc.StartType -eq 'Automatic'
+        if ($svc) { Set-Row 'sunauto' $(if ($sunAuto) { T '是' 'Yes' } else { T '否（串流前請按「啟動 Sunshine」）' 'No (click Start Sunshine before streaming)' }) $(if ($sunAuto) { $c.Green } else { $c.Gray }) } else { Set-Row 'sunauto' '—' $c.Gray }
+        $script:BtnSunAuto.Text = if ($sunAuto) { T '不隨 Windows 啟動' 'Don''t start with Windows' } else { T '隨 Windows 啟動' 'Start with Windows' }
 
         $script:BtnApply.Visible = $false
         if ($cfg) {
@@ -218,8 +224,8 @@ function Update-BridgeStatus {
         } else { Set-Row 'audio' (T '由 Sunshine 決定' 'Sunshine decides') $c.Gray }
 
         $auto = Test-Path $script:LinkFile
-        Set-Row 'auto' $(if ($auto) { T '開啟' 'On' } else { T '關閉' 'Off' }) $(if ($auto) { $c.Green } else { $c.Gray })
-        $script:BtnAuto.Text = if ($auto) { T '關閉開機自動啟動' 'Disable start at sign-in' } else { T '開啟開機自動啟動' 'Enable start at sign-in' }
+        Set-Row 'auto' $(if ($auto) { T '是' 'Yes' } else { T '否' 'No' }) $(if ($auto) { $c.Green } else { $c.Gray })
+        $script:BtnAuto.Text = if ($auto) { T '登入時不啟動' 'Don''t start at sign-in' } else { T '登入時啟動' 'Start at sign-in' }
         $script:BtnAuto.Enabled = [bool]$cfg
 
         $problem = if (Test-Path $script:healthFile) { (Get-Content $script:healthFile -Raw).Trim() } else { '' }
@@ -249,20 +255,28 @@ function New-BridgeWindow {
 
     $script:Hint = New-Label ''; $script:Hint.MaximumSize = [Drawing.Size]::new(600, 0); $root.Controls.Add($script:Hint)
 
-    $grid = [Windows.Forms.TableLayoutPanel]@{ AutoSize = $true; ColumnCount = 2; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10) }
-    $root.Controls.Add($grid)
+    # Two sections so Couchlight's own controls are never mixed up with Sunshine's.
     $script:Rows = [ordered]@{}
-    foreach ($row in @(
-        @('watch', (T '監控程式' 'Watcher')), @('sun', 'Sunshine'), @('conf', (T 'Sunshine 設定' 'Sunshine settings')),
-        @('stream', (T '串流' 'Streaming')), @('vdd', (T '虛擬螢幕' 'Virtual display')), @('audio', (T '電視音訊' 'TV audio')),
-        @('auto', (T '開機自動啟動' 'Start at sign-in')), @('health', (T '問題' 'Problems')))) {
-        $grid.Controls.Add((New-Label $row[1]))
-        $v = New-Label '…' $c.Bold; $v.MaximumSize = [Drawing.Size]::new(440, 0)
-        $grid.Controls.Add($v); $script:Rows[$row[0]] = $v
+    function New-Section([string]$Title, [string]$Subtitle, $RowDefs) {
+        $box = [Windows.Forms.GroupBox]@{ Text = $Title; Font = $c.Bold; AutoSize = $true; AutoSizeMode = 'GrowAndShrink'; Padding = [Windows.Forms.Padding]::new(10, 6, 10, 4); Margin = [Windows.Forms.Padding]::new(0, 0, 0, 10); MinimumSize = [Drawing.Size]::new(620, 0) }
+        $stack = [Windows.Forms.TableLayoutPanel]@{ AutoSize = $true; ColumnCount = 1; Dock = 'Fill'; Font = $c.Font }
+        $sub = New-Label $Subtitle; $sub.ForeColor = $c.Gray; $sub.MaximumSize = [Drawing.Size]::new(590, 0); $stack.Controls.Add($sub)
+        $grid = [Windows.Forms.TableLayoutPanel]@{ AutoSize = $true; ColumnCount = 2; Margin = [Windows.Forms.Padding]::new(0, 0, 0, 6) }
+        foreach ($row in $RowDefs) {
+            $grid.Controls.Add((New-Label $row[1]))
+            $v = New-Label '…' $c.Bold; $v.MaximumSize = [Drawing.Size]::new(420, 0)
+            $grid.Controls.Add($v); $script:Rows[$row[0]] = $v
+        }
+        $stack.Controls.Add($grid)
+        $buttons = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; MaximumSize = [Drawing.Size]::new(600, 0) }
+        $stack.Controls.Add($buttons)
+        $box.Controls.Add($stack); $root.Controls.Add($box)
+        $buttons
     }
 
-    $bar = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; MaximumSize = [Drawing.Size]::new(620, 0) }
-    $root.Controls.Add($bar)
+    $cl = New-Section 'Couchlight' (T '把遊戲搬到電視、讓手把有反應、斷線後還原螢幕。' 'Moves games to the TV, brings them to the front, restores your screens afterwards.') @(
+        @('watch', (T '監控程式' 'Watcher')), @('auto', (T '登入時啟動' 'Start at sign-in')),
+        @('stream', (T '串流' 'Streaming')), @('vdd', (T '虛擬螢幕' 'Virtual display')), @('health', (T '問題' 'Problems')))
     $script:BtnToggle = New-Button '…' {
         Invoke-WithWait {
             if (Test-Running) {
@@ -271,12 +285,7 @@ function New-BridgeWindow {
                 Stop-Bridge
             } elseif (!(Start-BridgeBackground)) { throw ((T '監控沒有啟動，請看紀錄檔：' 'The watcher did not start. See the log: ') + $script:eventsFile) }
         }
-    } $bar
-    $script:BtnSetup = New-Button (T '設定…' 'Setup…') { Show-SetupDialog; Update-BridgeStatus } $bar
-    $script:BtnApply = New-Button (T '套用到 Sunshine' 'Apply to Sunshine') {
-        if ((Show-Message (T '會備份並修改 Sunshine 設定、重新啟動 Sunshine（會中斷串流），需要管理員權限。繼續？' 'Backs up and updates Sunshine''s settings, then restarts Sunshine (ends any stream). Needs administrator approval. Continue?') 'Question' 'OKCancel') -ne 'OK') { return }
-        Invoke-WithWait { $r = Invoke-BridgeCli @('apply'); if (!$r.Ok) { throw $r.Err } }
-    } $bar
+    } $cl
     $script:BtnAuto = New-Button '…' {
         Invoke-WithWait {
             if (Test-Path $script:LinkFile) {
@@ -284,23 +293,51 @@ function New-BridgeWindow {
                 Remove-Item -LiteralPath $script:LinkFile
             } else { New-BridgeShortcut $script:LinkFile 'run' }
         }
-    } $bar
+    } $cl
+    $script:BtnSetup = New-Button (T '設定…' 'Setup…') { Show-SetupDialog; Update-BridgeStatus } $cl
     New-Button (T '救援還原' 'Recover') {
         if ((Show-Message (T '會停止監控，並在虛擬螢幕仍啟用時還原本機螢幕排列。請先從 Moonlight 斷線。繼續？' 'Stops the watcher and, if the virtual display is still active, restores the local display layout. Disconnect Moonlight first. Continue?') 'Warning' 'OKCancel') -ne 'OK') { return }
         Invoke-WithWait {
             $r = Invoke-BridgeCli @('restore')
             if ($r.Ok) { Show-Message (T '已還原。監控已停止，按「啟動監控」可重新開始。' 'Restored. The watcher is stopped; click Start watcher to resume.') | Out-Null } else { throw $r.Err }
         }
-    } $bar | Out-Null
+    } $cl | Out-Null
+
+    $sn = New-Section 'Sunshine' (T '串流伺服器，Moonlight 連的就是它。這裡的操作都需要管理員權限。' 'The streaming server Moonlight connects to. These actions need administrator approval.') @(
+        @('sun', (T '狀態' 'Status')), @('sunauto', (T '隨 Windows 啟動' 'Start with Windows')),
+        @('conf', (T 'Couchlight 設定' 'Couchlight settings')), @('audio', (T '電視音訊' 'TV audio')))
+    $script:BtnSun = New-Button '…' {
+        $svc = Get-Service SunshineService -ErrorAction SilentlyContinue
+        $stop = [bool](Get-Process sunshine -ErrorAction SilentlyContinue) -or ($svc -and $svc.Status -ne 'Stopped')
+        $msg = if (!$stop) { T '啟動 Sunshine？需要管理員權限。' 'Start Sunshine? Needs administrator approval.' }
+               elseif (Test-Path $script:sessionFlag) { T '正在串流，停止 Sunshine 會中斷串流。需要管理員權限。確定停止？' 'A stream is active; stopping Sunshine ends it. Needs administrator approval. Stop?' }
+               else { T '停止 Sunshine？之後 Moonlight 連不上，直到再次啟動。需要管理員權限。' 'Stop Sunshine? Moonlight cannot connect until it is started again. Needs administrator approval.' }
+        if ((Show-Message $msg 'Question' 'OKCancel') -ne 'OK') { return }
+        Invoke-WithWait { $r = Invoke-BridgeCli @($(if ($stop) { 'sunshine-stop' } else { 'sunshine-start' })); if (!$r.Ok) { throw $r.Err } }
+    } $sn
+    $script:BtnSunAuto = New-Button '…' {
+        $auto = (Get-Service SunshineService -ErrorAction SilentlyContinue).StartType -eq 'Automatic'
+        $msg = if ($auto) { T 'Sunshine 不再隨 Windows 啟動。要串流前請先在這裡按「啟動 Sunshine」，否則 Moonlight 連不上。需要管理員權限。繼續？' 'Sunshine will no longer start with Windows. Click Start Sunshine here before streaming, or Moonlight cannot connect. Needs administrator approval. Continue?' }
+               else { T '讓 Sunshine 隨 Windows 啟動？需要管理員權限。' 'Start Sunshine with Windows? Needs administrator approval.' }
+        if ((Show-Message $msg 'Question' 'OKCancel') -ne 'OK') { return }
+        Invoke-WithWait { $r = Invoke-BridgeCli @($(if ($auto) { 'sunshine-manual' } else { 'sunshine-auto' })); if (!$r.Ok) { throw $r.Err } }
+    } $sn
+    $script:BtnApply = New-Button (T '套用 Couchlight 設定' 'Apply Couchlight settings') {
+        if ((Show-Message (T '會備份並修改 Sunshine 設定、重新啟動 Sunshine（會中斷串流），需要管理員權限。繼續？' 'Backs up and updates Sunshine''s settings, then restarts Sunshine (ends any stream). Needs administrator approval. Continue?') 'Question' 'OKCancel') -ne 'OK') { return }
+        Invoke-WithWait { $r = Invoke-BridgeCli @('apply'); if (!$r.Ok) { throw $r.Err } }
+    } $sn
+
+    $foot = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; MaximumSize = [Drawing.Size]::new(620, 0) }
+    $root.Controls.Add($foot)
     New-Button (T '建立桌面捷徑' 'Desktop shortcut') {
         Invoke-WithWait {
             $path = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Couchlight.lnk'
             New-BridgeShortcut $path 'ui'
             Show-Message ((T '已建立：' 'Created: ') + $path) | Out-Null
         }
-    } $bar | Out-Null
-    New-Button (T '紀錄檔' 'Log') { if (Test-Path $script:eventsFile) { Start-Process notepad.exe "`"$($script:eventsFile)`"" } } $bar | Out-Null
-    New-Button (T '說明' 'Help') { Start-Process notepad.exe "`"$(Join-Path $script:AppRoot $(T 'README.zh-TW.md' 'README.md'))`"" } $bar | Out-Null
+    } $foot | Out-Null
+    New-Button (T '紀錄檔' 'Log') { if (Test-Path $script:eventsFile) { Start-Process notepad.exe "`"$($script:eventsFile)`"" } } $foot | Out-Null
+    New-Button (T '說明' 'Help') { Start-Process notepad.exe "`"$(Join-Path $script:AppRoot $(T 'README.zh-TW.md' 'README.md'))`"" } $foot | Out-Null
 
     $root.Controls.Add((New-Label (T '最近紀錄' 'Recent events')))
     $script:LogBox = [Windows.Forms.TextBox]@{ Multiline = $true; ReadOnly = $true; ScrollBars = 'Vertical'; WordWrap = $false; Font = $c.Mono; Size = [Drawing.Size]::new(600, 170) }

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply')]
+    [ValidateSet('ui','setup','inspect','status','run','start','stop','restore','install','uninstall','preview','apply','unapply','sunshine-start','sunshine-stop','sunshine-auto','sunshine-manual')]
     [string]$Action='status',
     [string]$SunshineLog = "$env:ProgramFiles\Sunshine\config\sunshine.log",
     [string]$SteamPath,
@@ -40,7 +40,7 @@ function Invoke-Elevated([string]$Name) {
     catch { throw 'Administrator approval was declined.' }
     if ($p.ExitCode -ne 0) {
         $msg = if (Test-Path "$homeDir\apply-error.txt") { Get-Content "$homeDir\apply-error.txt" -Raw } else { "exit code $($p.ExitCode)" }
-        throw "Sunshine settings were not changed: $msg"
+        throw "Sunshine was not changed: $msg"
     }
 }
 
@@ -91,6 +91,8 @@ if ($Action -eq 'status') {
     "Couchlight $BridgeVersion"
     "Profile: $profileFile (exists: $(Test-Path $profileFile))"
     "Running: $(Test-Running)   Login: $(Test-Path $LinkFile)"
+    $svc = Get-Service SunshineService -ErrorAction SilentlyContinue
+    if ($svc) { "Sunshine: $($svc.Status), starts with Windows: $($svc.StartType -eq 'Automatic')" }
     if (Test-Path $profileFile) { "Sunshine settings: $(Get-ApplyState (Read-Profile))" }
     if (Test-Path $healthFile) { "Problem: $(Get-Content $healthFile -Raw)" }
     if (Test-Path $eventsFile) { Get-Content $eventsFile -Tail 8 }
@@ -98,6 +100,20 @@ if ($Action -eq 'status') {
 }
 
 if ($Action -eq 'stop') { Stop-Bridge; return }
+
+# Start or stop Sunshine, or choose whether it starts with Windows (SunshineService, administrator).
+if ($Action -like 'sunshine-*') {
+    $change = Get-SunshineServiceChange $Action
+    if (!(Get-Service SunshineService -ErrorAction SilentlyContinue)) { throw 'SunshineService not found. Is Sunshine installed as a service?' }
+    if (!(Test-Admin)) { Invoke-Elevated $Action; return }
+    try {
+        if ($change.Kind -eq 'startup') { Set-Service SunshineService -StartupType $change.Value }
+        elseif ($change.Value -eq 'Running') { Start-Service SunshineService }
+        else { Stop-Service SunshineService -Force }
+        Remove-Item "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue
+    } catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; throw }
+    return
+}
 
 if ($Action -eq 'unapply') {
     if (!(Test-Path $originalConf)) { throw 'No saved original Sunshine settings. Restore your own backup manually.' }

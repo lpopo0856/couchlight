@@ -1,5 +1,5 @@
 ﻿# Shared state and helpers for the command line, the watcher and the UI.
-$script:BridgeVersion = '0.3.2-preview'
+$script:BridgeVersion = '0.3.3-preview'
 $script:AppRoot = Split-Path $PSScriptRoot -Parent
 $script:Entry = Join-Path $script:AppRoot 'Couchlight.ps1'
 $script:MutexName = 'Local\Couchlight-v1'

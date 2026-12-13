@@ -113,6 +113,17 @@ function Get-SunshineLines($Config) {
     if ($Config.sink) { "audio_sink = $($Config.sink)" }
 }
 
+# What each control-panel Sunshine action does to SunshineService. All of them need administrator approval.
+function Get-SunshineServiceChange([string]$Action) {
+    switch ($Action) {
+        'sunshine-start'  { @{ Kind = 'state'; Value = 'Running' } }
+        'sunshine-stop'   { @{ Kind = 'state'; Value = 'Stopped' } }
+        'sunshine-auto'   { @{ Kind = 'startup'; Value = 'Automatic' } }
+        'sunshine-manual' { @{ Kind = 'startup'; Value = 'Manual' } }
+        default { throw "Unknown Sunshine action: $Action" }
+    }
+}
+
 function Get-ConfigKey([string]$Line) {
     if ($Line -match '^\s*([A-Za-z0-9_]+)\s*=') { $Matches[1].ToLowerInvariant() }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 — preview
+
+- The control panel can start and stop Sunshine, and choose whether Sunshine starts with Windows (`sunshine-start`, `sunshine-stop`, `sunshine-auto`, `sunshine-manual`; administrator approval each time). With Sunshine set to start manually, Moonlight cannot connect until you start it.
+- The control panel is split into a **Couchlight** section (watcher, start at sign-in, setup, recover) and a **Sunshine** section (start/stop, start with Windows, apply settings), so the two kinds of start-up switches can no longer be mixed up.
+
 ## 0.3.2 — preview
 
 - New option *Make the TV the main screen while streaming* (`primary`, setup `-Primary`). Many games read only the Windows main screen: they list its resolutions and open on it, so with the TV as an extra screen a 4K stream still showed a 1440p game. With the option on, Couchlight writes `dd_configuration_option = ensure_primary`; Sunshine restores the original main screen after you disconnect. Off by default.
