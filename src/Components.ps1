@@ -344,6 +344,7 @@ function Start-ComponentCleanup($Records, [switch]$Wait, [string]$WaitForProduct
     $path = Join-Path ([IO.Path]::GetTempPath()) "couchlight-cleanup-$([guid]::NewGuid().ToString('N').Substring(0, 12)).ps1"
     [IO.File]::WriteAllText($path, (New-ComponentCleanupScript $Records -NoWait:$Wait -WaitForProduct $WaitForProduct), [Text.UTF8Encoding]::new($true))
     $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $p = Start-Process $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$path`"") -WindowStyle Hidden -PassThru
+    # Started outside Couchlight's folder, so the uninstall can delete that folder while this waits.
+    $p = Start-Process $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$path`"") -WindowStyle Hidden -PassThru -WorkingDirectory ([IO.Path]::GetTempPath())
     if ($Wait) { $p.WaitForExit(); return $p.ExitCode }
 }

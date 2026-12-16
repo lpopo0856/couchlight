@@ -182,5 +182,6 @@
   "pause_device_ask": "Pause {0}? It stays paired but cannot connect until you click Resume. If it is streaming now, the stream ends.",
   "pause_failed": "Sunshine did not accept the change.",
   "client_paused_suffix": " (paused)",
-  "pairing_waiting_row": "{0} device(s) waiting to pair: click Pair a device…"
+  "pairing_waiting_row": "{0} device(s) waiting to pair: click Pair a device…",
+  "pair_request_gone": "The request you were looking at is gone (expired or cancelled). Check the remaining one before typing a PIN."
 }

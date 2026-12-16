@@ -107,7 +107,7 @@ foreach ($bad in @(@('xyz','0420','TV'), @(('0' * 32),'42','TV'), @(('0' * 32),'
 # Where a pairing request comes from
 $kinds=[ordered]@{'192.168.50.183'='lan'; '10.0.0.5'='lan'; '172.20.1.1'='lan'; '172.32.0.1'='internet'; '169.254.3.4'='lan'; '127.0.0.1'='local'
     '::1'='local'; '::ffff:192.168.1.9'='lan'; 'fe80::1%12'='lan'; 'fd12::7'='lan'; '100.101.1.2'='vpn'; '100.128.0.1'='internet'; '8.8.8.8'='internet'
-    '2001:4860::8888'='internet'; 'not-an-ip'='unknown'; ''='unknown'}
+    '2001:4860::8888'='internet'; 'fd7a:115c:a1e0::1'='vpn'; 'not-an-ip'='unknown'; ''='unknown'}
 foreach ($a in $kinds.Keys) { Check ((Get-AddressKind $a) -eq $kinds[$a]) "Address $a is $($kinds[$a])" }
 Check ((Get-SuggestedClientName "  roth`t PC `u{200B}" 'TV') -eq 'roth PC') 'Suggested name drops control characters and spaces'
 Check ((Get-SuggestedClientName '   ' 'Living room TV') -eq 'Living room TV') 'Suggested name falls back when empty'

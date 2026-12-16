@@ -156,13 +156,18 @@ if ($Action -eq 'components-install') {
     }
     try {
         $keys = @((Get-Content -LiteralPath $planFile -Raw).Trim() -split ',' | Where-Object { $_ -in $script:Components.Keys })
-        $result = Install-Components $keys
-        if ($result.Restart) { New-Item -ItemType File -Force -Path $flag | Out-Null }
-        # A Sunshine that Couchlight just installed gets Couchlight's admin login and a freshly pinned certificate,
-        # also when a login file is left over from a Sunshine that was removed.
-        if ('sunshine' -in $result.Installed) {
-            Reset-SunshineCredential $SunshineLog
-            Restart-Service SunshineService -ErrorAction SilentlyContinue
+        $sunBefore = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
+        try {
+            $result = Install-Components $keys
+            if ($result.Restart) { New-Item -ItemType File -Force -Path $flag | Out-Null }
+        } finally {
+            # A Sunshine that Couchlight just installed gets Couchlight's admin login and a freshly pinned certificate,
+            # also when a login file is left over from a removed Sunshine, and also when a later component failed.
+            $sunAfter = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
+            if ($sunAfter -and $sunAfter -ne $sunBefore) {
+                Reset-SunshineCredential $SunshineLog
+                Restart-Service SunshineService -ErrorAction SilentlyContinue
+            }
         }
         Remove-Item -LiteralPath $planFile, "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue
     } catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue; throw }

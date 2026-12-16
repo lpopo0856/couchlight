@@ -182,5 +182,6 @@
   "pause_device_ask": "暂停“{0}”？暂停后仍保持配对，但在你点击“恢复”之前无法连接。如果它正在串流，会立即中断。",
   "pause_failed": "Sunshine 没有接受这项更改。",
   "client_paused_suffix": "（已暂停）",
-  "pairing_waiting_row": "有 {0} 台设备等待配对，点击“配对设备…”"
+  "pairing_waiting_row": "有 {0} 台设备等待配对，点击“配对设备…”",
+  "pair_request_gone": "你刚才查看的请求已经不存在了（过期或被取消）。输入 PIN 码前，请先确认剩下的请求。"
 }

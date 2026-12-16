@@ -152,6 +152,8 @@ function Get-AddressKind([string]$Address) {
         if ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127) { return 'vpn' }
         return 'internet'
     }
+    # Tailscale's IPv6 range (fd7a:115c:a1e0::/48) sits inside the private fc00::/7 block, so check it first.
+    if ($b[0] -eq 0xFD -and $b[1] -eq 0x7A -and $b[2] -eq 0x11 -and $b[3] -eq 0x5C -and $b[4] -eq 0xA1 -and $b[5] -eq 0xE0) { return 'vpn' }
     if ($ip.IsIPv6LinkLocal -or ($b[0] -band 0xFE) -eq 0xFC) { return 'lan' }
     'internet'
 }

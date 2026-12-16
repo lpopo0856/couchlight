@@ -294,13 +294,18 @@ function Update-PendingList {
         foreach ($p in $items) { if (!$g.Seen.ContainsKey($p.id)) { $g.Seen[$p.id] = [DateTime]::UtcNow } }
         $keep = if ($g.Pending.SelectedItem) { $g.Pending.SelectedItem.Id } else { $g.Want }
         if ((@($items | ForEach-Object { $_.id }) -join ',') -ne (@($g.Pending.Items | ForEach-Object { $_.Id }) -join ',')) {
+            $hadSelection = [bool]$g.Pending.SelectedItem
             $g.Pending.BeginUpdate(); $g.Pending.Items.Clear()
             foreach ($p in $items) {
                 [void]$g.Pending.Items.Add([pscustomobject]@{ Id = $p.id; Name = "$($p.name)"; Address = "$($p.address)"
                     Kind = (Get-AddressKind "$($p.address)"); Label = "$($p.name)  ($($p.address))" })
             }
             $g.Pending.EndUpdate()
-            if ($g.Pending.Items.Count) { $g.Pending.SelectedIndex = [Math]::Max(0, @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($keep)) }
+            # Never switch silently to another device: if the selected request vanished, select nothing and say so.
+            $at = @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($keep)
+            if ($at -ge 0) { $g.Pending.SelectedIndex = $at }
+            elseif ($hadSelection -and $g.Pending.Items.Count) { $g.Pending.SelectedIndex = -1; $g.Pin.Text = ''; $g.Note = T 'pair_request_gone' }
+            elseif ($g.Pending.Items.Count) { $g.Pending.SelectedIndex = 0 }
         }
     }
     Update-PendingCard
