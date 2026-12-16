@@ -37,7 +37,7 @@ Connect from Moonlight and open Steam Big Picture. The control panel shows what 
 
 While Couchlight runs, its icon sits in the notification area next to the clock. Double-click it for the control panel; right-click for pairing, the Sunshine admin page, language and stop.
 
-**Pairing:** pick this PC in Moonlight. Couchlight's PIN window opens by itself; type the PIN Moonlight shows and click **Pair**. You never need Sunshine's web page. Couchlight manages Sunshine's admin password (user `couchlight`, random, stored encrypted for your Windows account); **Password…** shows and copies it so you can always sign in yourself.
+**Pairing:** pick this PC in Moonlight. Couchlight's PIN window opens by itself; type the PIN Moonlight shows and click **Pair**. The window shows where the request comes from (your network, a VPN or the internet) and how long it stays valid; click **Deny** for a device you don't recognise. In the paired list, **Pause** stops a device from connecting without unpairing it. You never need Sunshine's web page. Couchlight manages Sunshine's admin password (user `couchlight`, random, stored encrypted for your Windows account); **Password…** shows and copies it so you can always sign in yourself.
 
 **Language:** English, 繁體中文, 简体中文, 日本語 and 한국어. Couchlight follows the Windows display language; click the globe button at the top right of the control panel (or the globe item in the tray menu) to choose another one.
 

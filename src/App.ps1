@@ -281,19 +281,68 @@ function Show-CredentialDialog {
     [void]$d.ShowDialog($script:Form)
 }
 
-function Update-PairLists {
+# Waiting requests, refreshed every 2 seconds without disturbing the selection or what the user typed.
+function Update-PendingList {
     $g = $script:Dlg
-    $g.Pending.Items.Clear(); $g.List.Items.Clear()
-    try {
-        foreach ($p in Get-PendingPairings) { [void]$g.Pending.Items.Add([pscustomobject]@{ Id = $p.id; Label = "$($p.name)  ($($p.address))" }) }
-        foreach ($cl in Get-PairedClients) { [void]$g.List.Items.Add([pscustomobject]@{ Uuid = $cl.uuid; Label = $cl.name }) }
-        $g.Status.Text = if ($g.Pending.Items.Count) { '' } else { T 'no_device_is_waiting_pick_this' }
-    } catch { $g.Status.Text = $_.Exception.Message }
-    if ($g.Pending.Items.Count) {
-        $want = @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($g.Want)
-        $g.Pending.SelectedIndex = [Math]::Max(0, $want)
+    try { $items = @(Get-PendingPairings | Where-Object { $_.id -match '^[0-9a-fA-F]{32}$' }); $g.Error = '' }
+    catch { $g.Error = $_.Exception.Message; $items = $null }
+    if ($null -ne $items) {
+        # The watcher saw most requests first; its time makes the countdown closer to Sunshine's 5 minutes.
+        foreach ($f in Read-PendingPairingFile) {
+            if (!$g.Seen.ContainsKey($f.id) -and $f.firstSeenUnix -as [long]) { $g.Seen[$f.id] = [DateTimeOffset]::FromUnixTimeSeconds([long]$f.firstSeenUnix).UtcDateTime }
+        }
+        foreach ($p in $items) { if (!$g.Seen.ContainsKey($p.id)) { $g.Seen[$p.id] = [DateTime]::UtcNow } }
+        $keep = if ($g.Pending.SelectedItem) { $g.Pending.SelectedItem.Id } else { $g.Want }
+        if ((@($items | ForEach-Object { $_.id }) -join ',') -ne (@($g.Pending.Items | ForEach-Object { $_.Id }) -join ',')) {
+            $g.Pending.BeginUpdate(); $g.Pending.Items.Clear()
+            foreach ($p in $items) {
+                [void]$g.Pending.Items.Add([pscustomobject]@{ Id = $p.id; Name = "$($p.name)"; Address = "$($p.address)"
+                    Kind = (Get-AddressKind "$($p.address)"); Label = "$($p.name)  ($($p.address))" })
+            }
+            $g.Pending.EndUpdate()
+            if ($g.Pending.Items.Count) { $g.Pending.SelectedIndex = [Math]::Max(0, @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($keep)) }
+        }
     }
-    $g.Pair.Enabled = [bool]$g.Pending.Items.Count
+    Update-PendingCard
+}
+
+# Who is asking, from where, and for how long: the name is the client's own claim, the address is what Sunshine saw.
+function Update-PendingCard {
+    $g = $script:Dlg; $c = $script:Ui; $sel = $g.Pending.SelectedItem
+    $g.Pair.Enabled = $g.Deny.Enabled = $g.Card.Visible = [bool]$sel
+    if (!$sel) {
+        $g.Status.Text = if ($g.Error) { $g.Error } elseif ($g.Note) { $g.Note } else { T 'no_device_is_waiting_pick_this' }
+        return
+    }
+    $near = $sel.Kind -in 'lan', 'local'
+    $left = Get-PairingSecondsLeft $g.Seen[$sel.Id] ([DateTime]::UtcNow)
+    $g.Who.Text = if ($sel.Name) { $sel.Name } else { T 'pair_no_name' }
+    $g.Where.Text = (T 'pair_from' $sel.Address (T "pair_kind_$($sel.Kind)")) + '    ' + (T 'pair_time_left' (Format-Countdown $left))
+    $g.Where.ForeColor = if ($near) { $c.Green } elseif ($sel.Kind -eq 'vpn') { $c.Amber } else { $c.Red }
+    $g.Warn.Text = if ($near) { T 'pair_check_tv' } else { (T 'pair_check_tv') + "`n" + (T 'pair_not_lan') }
+    $g.Warn.ForeColor = if ($near) { $c.Gray } else { $c.Red }
+    $g.Status.Text = if ($g.Error) { $g.Error } else { "$($g.Note)" }
+}
+
+function Update-ClientList {
+    $g = $script:Dlg
+    $g.List.BeginUpdate(); $g.List.Items.Clear()
+    try {
+        foreach ($cl in Get-PairedClients) {
+            $paused = [bool](Test-ClientPaused $cl)
+            [void]$g.List.Items.Add([pscustomobject]@{ Uuid = $cl.uuid; Name = "$($cl.name)"; Paused = $paused
+                CanPause = [bool]$cl.PSObject.Properties['enabled']; Label = "$($cl.name)" + $(if ($paused) { T 'client_paused_suffix' }) })
+        }
+    } catch { $g.Error = $_.Exception.Message }
+    $g.List.EndUpdate()
+    Update-ClientButtons
+}
+
+function Update-ClientButtons {
+    $g = $script:Dlg; $sel = $g.List.SelectedItem
+    $g.Unpair.Enabled = [bool]$sel
+    $g.Toggle.Enabled = [bool]($sel -and $sel.CanPause)
+    $g.Toggle.Text = if ($sel -and $sel.Paused) { T 'resume_device' } else { T 'pause_device' }
 }
 
 # Standalone PIN window started by the watcher. Only one pairing window at a time, also across processes.
@@ -312,18 +361,34 @@ function Show-PairDialog([string]$PairingId, [switch]$Standalone) {
 function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
     if (!(Read-SunshineCredential)) { Show-Message (T 'first_click_password_so_couchlight_manag') 'Warning' | Out-Null; return }
     $d = New-Dialog (T 'pair_a_device'); $t = $d.Tag
-    $g = $script:Dlg = @{ Form = $d; Want = $PairingId }
+    $g = $script:Dlg = @{ Form = $d; Want = $PairingId; Seen = @{}; Error = ''; Note = ''; NameEdited = $false; Filling = $false; Tick = 0 }
     if ($Standalone) { $d.TopMost = $true; $d.StartPosition = 'CenterScreen'; $d.ShowInTaskbar = $true; if (Test-Path $script:IconFile) { $d.Icon = [Drawing.Icon]::new($script:IconFile) } }
     $steps = New-Label (T 'pair_steps')
     $steps.MaximumSize = [Drawing.Size]::new(480, 0); $t.Controls.Add($steps)
     $g.Pending = [Windows.Forms.ComboBox]@{ DropDownStyle = 'DropDownList'; Width = 460; DisplayMember = 'Label' }
     $t.Controls.Add((New-Label (T 'waiting_to_pair'))); $t.Controls.Add($g.Pending)
+
+    $g.Card = [Windows.Forms.FlowLayoutPanel]@{ AutoSize = $true; FlowDirection = 'TopDown'; WrapContents = $false; Margin = [Windows.Forms.Padding]::new(0, 4, 0, 4); Visible = $false }
+    $g.Who = New-Label '' $script:Ui.Title; $g.Who.Margin = [Windows.Forms.Padding]::new(0, 2, 0, 0)
+    $g.Where = New-Label '' $script:Ui.Bold; $g.Where.Margin = [Windows.Forms.Padding]::new(0, 2, 0, 2)
+    $g.Warn = New-Label ''; $g.Warn.MaximumSize = [Drawing.Size]::new(480, 0); $g.Warn.Margin = [Windows.Forms.Padding]::new(0, 2, 0, 4)
+    $g.Card.Controls.AddRange(@($g.Who, $g.Where, $g.Warn)); $t.Controls.Add($g.Card)
+
     $grid = [Windows.Forms.TableLayoutPanel]@{ AutoSize = $true; ColumnCount = 2 }
     $g.Pin = [Windows.Forms.TextBox]@{ Width = 80; MaxLength = 4 }
     $g.Name = [Windows.Forms.TextBox]@{ Width = 220; Text = (T 'living_room_tv') }
     $grid.Controls.Add((New-Label 'PIN')); $grid.Controls.Add($g.Pin)
     $grid.Controls.Add((New-Label (T 'device_name'))); $grid.Controls.Add($g.Name); $t.Controls.Add($grid)
     $g.Status = New-Label ''; $g.Status.ForeColor = $script:Ui.Amber; $g.Status.MaximumSize = [Drawing.Size]::new(480, 0); $t.Controls.Add($g.Status)
+
+    # Suggest the name the device reported until the user types their own.
+    $g.Name.Add_TextChanged({ if (!$script:Dlg.Filling) { $script:Dlg.NameEdited = $true } })
+    $g.Pending.Add_SelectedIndexChanged({
+        $g = $script:Dlg; $sel = $g.Pending.SelectedItem
+        if ($sel -and !$g.NameEdited) { $g.Filling = $true; $g.Name.Text = Get-SuggestedClientName $sel.Name (T 'living_room_tv'); $g.Filling = $false }
+        Update-PendingCard
+    })
+
     $row = New-Flow
     $g.Pair = New-Button (T 'pair') {
         $g = $script:Dlg; $sel = $g.Pending.SelectedItem; if (!$sel) { return }
@@ -333,26 +398,44 @@ function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
             $g.Form.UseWaitCursor = $true
             try { $ok = Submit-PairingPin $sel.Id $pin $name } finally { $g.Form.UseWaitCursor = $false }
             if ($ok) { Show-Message ((T 'paired') + $name) | Out-Null; $g.Form.Close() }
-            else { Show-Message (T 'pairing_failed_wrong_pin_or_it') 'Warning' | Out-Null; Update-PairLists }
+            else { $g.Pin.Text = ''; Show-Message (T 'pairing_failed_wrong_pin_or_it') 'Warning' | Out-Null; Update-PendingList }
         } catch { Show-Message $_.Exception.Message 'Error' | Out-Null }
     } $row
-    New-Button (T 'refresh') { Update-PairLists } $row | Out-Null
+    $g.Deny = New-Button (T 'deny') {
+        $g = $script:Dlg; $sel = $g.Pending.SelectedItem; if (!$sel) { return }
+        try { $ok = Deny-PairingRequest $sel.Id } catch { Show-Message $_.Exception.Message 'Error' | Out-Null; return }
+        $g.Note = if ($ok) { T 'pair_denied' $(if ($sel.Name) { $sel.Name } else { $sel.Address }) } else { T 'pair_already_gone' }
+        Update-PendingList
+    } $row
     $d.CancelButton = New-Button (T 'close') { $script:Dlg.Form.Close() } $row
     $d.AcceptButton = $g.Pair
     $t.Controls.Add($row)
 
     $t.Controls.Add((New-Label (T 'paired_devices') $script:Ui.Bold))
     $g.List = [Windows.Forms.ListBox]@{ Width = 460; Height = 90; DisplayMember = 'Label' }
+    $g.List.Add_SelectedIndexChanged({ Update-ClientButtons })
     $t.Controls.Add($g.List)
     $row2 = New-Flow
-    New-Button (T 'unpair_selected') {
+    $g.Toggle = New-Button (T 'pause_device') {
+        $g = $script:Dlg; $sel = $g.List.SelectedItem; if (!$sel) { return }
+        if (!$sel.Paused -and (Show-Message (T 'pause_device_ask' $sel.Name) 'Question' 'OKCancel') -ne 'OK') { return }
+        try { if (!(Set-PairedClientEnabled $sel.Uuid $sel.Paused)) { Show-Message (T 'pause_failed') 'Warning' | Out-Null } }
+        catch { Show-Message $_.Exception.Message 'Error' | Out-Null }
+        Update-ClientList
+    } $row2
+    $g.Unpair = New-Button (T 'unpair_selected') {
         $sel = $script:Dlg.List.SelectedItem; if (!$sel) { return }
-        if ((Show-Message ((T 'unpair') + $sel.Label + (T 'that_device_must_pair_again_before')) 'Question' 'OKCancel') -ne 'OK') { return }
+        if ((Show-Message ((T 'unpair') + $sel.Name + (T 'that_device_must_pair_again_before')) 'Question' 'OKCancel') -ne 'OK') { return }
         try { [void](Remove-PairedClient $sel.Uuid) } catch { Show-Message $_.Exception.Message 'Error' | Out-Null }
-        Update-PairLists
-    } $row2 | Out-Null
+        Update-ClientList
+    } $row2
     $t.Controls.Add($row2)
-    $d.Add_Shown({ Update-PairLists; $script:Dlg.Pin.Focus(); $script:Dlg.Form.Activate(); [Media.SystemSounds]::Asterisk.Play() })
+
+    # Countdown every second, Sunshine's list every other second (its own PIN page polls every 2 seconds too).
+    $g.Timer = [Windows.Forms.Timer]@{ Interval = 1000 }
+    $g.Timer.Add_Tick({ $g = $script:Dlg; if ((++$g.Tick % 2) -eq 0) { Update-PendingList } else { Update-PendingCard } })
+    $d.Add_FormClosed({ $script:Dlg.Timer.Stop(); $script:Dlg.Timer.Dispose() })
+    $d.Add_Shown({ Update-PendingList; Update-ClientList; $script:Dlg.Timer.Start(); $script:Dlg.Pin.Focus(); $script:Dlg.Form.Activate(); [Media.SystemSounds]::Asterisk.Play() })
     [void]$d.ShowDialog($(if ($Standalone) { $null } else { $script:Form }))
 }
 
@@ -527,12 +610,16 @@ function Update-BridgeStatus {
         else { Set-Row 'cred' (T 'password_not_managed_by_couchlight_yet') $c.Amber }
         $script:BtnPair.Enabled = $script:BtnAdmin.Enabled = [bool]$proc
         # The paired list comes from Sunshine's API; refresh it every 30 seconds, not every tick.
+        # A device waiting for its PIN outranks the list, so a PIN window hidden behind others is not missed.
+        $waiting = @(if ($proc -and $cred) { Read-PendingPairingFile })
+        $script:BtnPair.Font = if ($waiting.Count) { $script:Ui.Bold } else { $script:Ui.Font }
         if (!$proc) { Set-Row 'clients' '—' $c.Gray; $script:ClientsAt = $null }
         elseif (!$cred) { Set-Row 'clients' '—' $c.Gray }
+        elseif ($waiting.Count) { Set-Row 'clients' (T 'pairing_waiting_row' $waiting.Count) $c.Amber; $script:ClientsAt = $null }
         elseif (!$script:ClientsAt -or ((Get-Date) - $script:ClientsAt).TotalSeconds -ge 30) {
             $script:ClientsAt = Get-Date
             try {
-                $names = @(Get-PairedClients | ForEach-Object { $_.name })
+                $names = @(Get-PairedClients | ForEach-Object { "$($_.name)" + $(if (Test-ClientPaused $_) { T 'client_paused_suffix' }) })
                 if ($names) { Set-Row 'clients' ($names -join '、') $c.Gray } else { Set-Row 'clients' (T 'none_yet_click_pair_a_device') $c.Amber }
             } catch { Set-Row 'clients' $_.Exception.Message $c.Red }
         }

@@ -138,6 +138,43 @@ function Test-PairingInput([string]$PairingId, [string]$Pin, [string]$Name) {
     if ($bytes -lt 1 -or $bytes -gt 128) { throw 'Device name must be 1-128 bytes' }
 }
 
+# Where a pairing request comes from, judged by the address Sunshine saw: 'local' (this PC), 'lan' (private or
+# link-local), 'vpn' (100.64.0.0/10, e.g. Tailscale), 'internet' or 'unknown'. The device name is free text; this is not.
+function Get-AddressKind([string]$Address) {
+    $ip = $null
+    if (![Net.IPAddress]::TryParse(($Address.Trim() -replace '^\[|\]$', ''), [ref]$ip)) { return 'unknown' }
+    if ($ip.IsIPv4MappedToIPv6) { $ip = $ip.MapToIPv4() }
+    if ([Net.IPAddress]::IsLoopback($ip)) { return 'local' }
+    $b = $ip.GetAddressBytes()
+    if ($ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork) {
+        if ($b[0] -eq 10 -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168) -or
+            ($b[0] -eq 169 -and $b[1] -eq 254)) { return 'lan' }
+        if ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127) { return 'vpn' }
+        return 'internet'
+    }
+    if ($ip.IsIPv6LinkLocal -or ($b[0] -band 0xFE) -eq 0xFC) { return 'lan' }
+    'internet'
+}
+
+# Name to suggest for a new client: the name Moonlight reported, without control characters, cut to Sunshine's
+# 128-byte limit on whole characters. Falls back when nothing is left.
+function Get-SuggestedClientName([string]$Reported, [string]$Fallback) {
+    $name = (($Reported -replace '[\p{Cc}\p{Cf}]', '') -replace '\s+', ' ').Trim()
+    if (!$name) { return $Fallback }
+    $info = [Globalization.StringInfo]::new($name)
+    $count = $info.LengthInTextElements
+    while ($count -gt 0 -and [Text.Encoding]::UTF8.GetByteCount($info.SubstringByTextElements(0, $count)) -gt 128) { $count-- }
+    $name = $info.SubstringByTextElements(0, $count).Trim()
+    if ($name) { $name } else { $Fallback }
+}
+
+# Sunshine drops a pending request 5 minutes after Moonlight sent it. Seconds left, counted from when it was first seen.
+$script:PairingLifetimeSeconds = 300
+function Get-PairingSecondsLeft([datetime]$FirstSeenUtc, [datetime]$NowUtc) {
+    [int][Math]::Max(0, [Math]::Floor($script:PairingLifetimeSeconds - ($NowUtc - $FirstSeenUtc).TotalSeconds))
+}
+function Format-Countdown([int]$Seconds) { '{0}:{1:00}' -f [Math]::Floor($Seconds / 60), ($Seconds % 60) }
+
 # What each control-panel Sunshine action does to SunshineService. All of them need administrator approval.
 function Get-SunshineServiceChange([string]$Action) {
     switch ($Action) {

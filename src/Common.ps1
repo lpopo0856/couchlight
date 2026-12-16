@@ -39,6 +39,7 @@ function Initialize-BridgePaths([string]$Dir) {
     $script:healthFile = Join-Path $Dir 'health.txt'
     $script:sessionFlag = Join-Path $Dir 'session.flag'
     $script:eventsFile = Join-Path $Dir 'events.log'
+    $script:pendingFile = Join-Path $Dir 'pairing-pending.json'
     $script:originalConf = Join-Path $Dir 'sunshine-original.conf'
     # Sunshine admin password (DPAPI, this Windows user only) and a copy of Sunshine's public certificate to pin.
     $script:credFile = Join-Path $Dir 'sunshine-cred.bin'
@@ -204,6 +205,24 @@ function Submit-PairingPin([string]$PairingId, [string]$Pin, [string]$Name) {
     [bool](Invoke-SunshineApi POST '/api/pin' @{ pairing_id = $PairingId; pin = $Pin; name = $Name } $null 30).status
 }
 function Remove-PairedClient([string]$Uuid) { [bool](Invoke-SunshineApi POST '/api/clients/unpair' @{ uuid = $Uuid }).status }
+# Refuses a waiting request; Moonlight is told the operator cancelled it.
+function Deny-PairingRequest([string]$PairingId) {
+    if ($PairingId -notmatch '^[0-9a-fA-F]{32}$') { throw 'Invalid pairing request id' }
+    [bool](Invoke-SunshineApi DELETE '/api/pin' @{ pairing_id = $PairingId }).status
+}
+# A paused client stays paired but cannot connect; pausing ends its stream. Sunshine before 2025 has no such switch.
+function Set-PairedClientEnabled([string]$Uuid, [bool]$Enabled) {
+    [bool](Invoke-SunshineApi POST '/api/clients/update' @{ uuid = $Uuid; enabled = $Enabled }).status
+}
+function Test-ClientPaused($Client) { $Client.PSObject.Properties['enabled'] -and $Client.enabled -eq $false }
+
+# The watcher keeps the waiting requests here, with when it first saw each, for the countdown and the control panel.
+function Read-PendingPairingFile {
+    if (!(Test-Path -LiteralPath $script:pendingFile)) { return @() }
+    $item = Get-Item -LiteralPath $script:pendingFile
+    if (([DateTime]::UtcNow - $item.LastWriteTimeUtc).TotalSeconds -gt 30) { return @() }  # watcher gone
+    try { @(Get-Content -LiteralPath $script:pendingFile -Raw | ConvertFrom-Json) | Where-Object { $_ -and $_.id -match '^[0-9a-fA-F]{32}$' } } catch { @() }
+}
 
 function New-BridgeProfile {
     param($Device, [string]$Log, [string]$Steam, [int]$Width, [int]$Height, [decimal]$Hz,

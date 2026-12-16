@@ -18,6 +18,8 @@ Start with one client, no unsaved work and a backup of Sunshine settings. Use a 
 - [ ] Required programs on a PC without Sunshine, VDD or ViGEmBus: the window opens on first launch and lists each pinned release; one approval installs all three; Sunshine gets the `couchlight` login; the panel shows no missing programs; a virtual display appears; a controller works in a game.
 - [ ] On a PC where Sunshine was installed by hand: it shows *Installed*, is not reinstalled, and is not offered for removal.
 - [ ] Uninstall Couchlight after it installed programs: the prompt lists only those; *No* keeps them; *Yes* asks for approval once Couchlight is gone and removes them (`components.log`).
+- [ ] Pairing: remove this PC in Moonlight and pick it again. The PIN window opens with the device's name, its address marked as your local network, and a countdown. Click **Deny**: Moonlight reports the request was refused. Pick the PC again, type a wrong PIN: the window says to start over in Moonlight. Then pair with the right PIN.
+- [ ] Pause a paired device: it cannot connect (an active stream ends) and shows *(paused)* in the panel; **Resume** lets it connect again.
 - [ ] Switch the language from the globe button and from the tray menu; panel, tray menu and PIN window follow. Set *Automatic* and confirm it matches the Windows display language.
 - [ ] Stop the Sunshine service during a stream. Confirm the local display layout returns within about 20 seconds.
 - [ ] Open a program listed under Not games during a stream. Confirm it is not moved.

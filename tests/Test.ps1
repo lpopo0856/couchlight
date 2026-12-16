@@ -104,6 +104,18 @@ Test-PairingInput ('0123456789abcdef' * 2) '0420' 'Living room'; Check $true 'Va
 foreach ($bad in @(@('xyz','0420','TV'), @(('0' * 32),'42','TV'), @(('0' * 32),'0420',''))) {
     $blocked=$false; try {Test-PairingInput @bad} catch {$blocked=$true}; Check $blocked "Rejects pairing input $($bad -join '/')"
 }
+# Where a pairing request comes from
+$kinds=[ordered]@{'192.168.50.183'='lan'; '10.0.0.5'='lan'; '172.20.1.1'='lan'; '172.32.0.1'='internet'; '169.254.3.4'='lan'; '127.0.0.1'='local'
+    '::1'='local'; '::ffff:192.168.1.9'='lan'; 'fe80::1%12'='lan'; 'fd12::7'='lan'; '100.101.1.2'='vpn'; '100.128.0.1'='internet'; '8.8.8.8'='internet'
+    '2001:4860::8888'='internet'; 'not-an-ip'='unknown'; ''='unknown'}
+foreach ($a in $kinds.Keys) { Check ((Get-AddressKind $a) -eq $kinds[$a]) "Address $a is $($kinds[$a])" }
+Check ((Get-SuggestedClientName "  roth`t PC `u{200B}" 'TV') -eq 'roth PC') 'Suggested name drops control characters and spaces'
+Check ((Get-SuggestedClientName '   ' 'Living room TV') -eq 'Living room TV') 'Suggested name falls back when empty'
+$long=Get-SuggestedClientName ('客' * 60 + '😀') 'TV'
+Check ([Text.Encoding]::UTF8.GetByteCount($long) -le 128 -and $long -eq ('客' * 42)) 'Suggested name fits 128 bytes on whole characters'
+$t0=[datetime]::new(2026,12,16,1,0,0,[DateTimeKind]::Utc)
+Check ((Get-PairingSecondsLeft $t0 $t0.AddSeconds(28.5)) -eq 271 -and (Format-Countdown 271) -eq '4:31') 'Pairing countdown'
+Check ((Get-PairingSecondsLeft $t0 $t0.AddMinutes(9)) -eq 0 -and (Format-Countdown 0) -eq '0:00') 'Countdown stops at zero'
 
 # Sunshine service actions
 Check ((Get-SunshineServiceChange 'sunshine-autostart-off').Value -eq 'Manual' -and (Get-SunshineServiceChange 'sunshine-autostart-on').Value -eq 'Automatic') 'Sunshine startup choices'
@@ -223,6 +235,21 @@ try {
     Check ($ps.Contains("'/x', '{11111111-2222-3333-4444-555555555555}'") -and $ps.Contains("/remove-device 'ROOT\DISPLAY\0001'") -and $ps.Contains("/delete-driver 'oem12.inf'")) 'Cleanup removes exactly the recorded items'
     Check (!$ps.Contains('VirtualDisplayDriver')) 'Cleanup keeps a VDD settings folder Couchlight did not create'
     Check ($ps.Contains('Global\_MSIExecute') -and $ps.Contains('-Verb RunAs')) 'Cleanup waits for the uninstall, then asks for approval'
+
+    # Waiting pairing requests the watcher shares with the control panel and the PIN window
+    $savedPending = $script:pendingFile; $script:pendingFile = Join-Path $script:homeDir 'pairing-pending.json'
+    [void][IO.Directory]::CreateDirectory($script:homeDir)
+    Check (@(Read-PendingPairingFile).Count -eq 0) 'No pending file: nothing waiting'
+    Set-Content $script:pendingFile '[{"id":"0123456789abcdef0123456789abcdef","name":"roth","address":"192.168.50.183","firstSeenUnix":1797000000},{"id":"bad","name":"x"}]'
+    $p = @(Read-PendingPairingFile)
+    Check ($p.Count -eq 1 -and $p[0].name -eq 'roth' -and [long]$p[0].firstSeenUnix -eq 1797000000) 'Pending file read, malformed ids dropped'
+    (Get-Item $script:pendingFile).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(-2)
+    Check (@(Read-PendingPairingFile).Count -eq 0) 'A pending file the watcher stopped updating is ignored'
+    Set-Content $script:pendingFile 'not json'
+    Check (@(Read-PendingPairingFile).Count -eq 0) 'A broken pending file is ignored'
+    $script:pendingFile = $savedPending
+    Check ((Test-ClientPaused ([pscustomobject]@{ name = 'TV'; enabled = $false })) -and !(Test-ClientPaused ([pscustomobject]@{ name = 'TV'; enabled = $true })) -and !(Test-ClientPaused ([pscustomobject]@{ name = 'TV' }))) 'Paused clients; older Sunshine has no enabled field'
+    $blocked = $false; try { Deny-PairingRequest 'xyz' } catch { $blocked = $true }; Check $blocked 'Deny refuses a malformed request id before calling Sunshine'
 } finally { Remove-Item $script:homeDir -Recurse -Force -ErrorAction SilentlyContinue; $script:homeDir = $savedHome }
 if (Test-Path $csc) {
     $dll = Join-Path ([IO.Path]::GetTempPath()) "couchlight-devsetup-$PID.dll"

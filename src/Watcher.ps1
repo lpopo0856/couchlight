@@ -70,10 +70,23 @@ function Watch-Pairing {
     foreach ($old in @($script:PairPrompted.Keys)) {if ($old -notin $ids) {$script:PairPrompted.Remove($old)}}
     foreach ($p in $pending) {
         if ($script:PairPrompted.ContainsKey($p.id) -or $p.id -notmatch '^[0-9a-fA-F]{32}$') {continue}
-        $script:PairPrompted[$p.id]=Get-Date
-        Write-Status "Pairing request from $($p.name) ($($p.address))"
+        $script:PairPrompted[$p.id]=[DateTime]::UtcNow
+        Write-Status "Pairing request from $($p.name) ($($p.address), $(Get-AddressKind $p.address))"
         Start-ProfileProcess @('pair', '-PairingId', $p.id)
     }
+    Write-PendingPairingFile @($pending | Where-Object {$script:PairPrompted.ContainsKey($_.id)})
+}
+
+# Rewritten on every check while something waits, so readers can tell a fresh list from a watcher that stopped.
+function Write-PendingPairingFile($Pending) {
+    if (!$Pending.Count) {
+        if (Test-Path -LiteralPath $pendingFile) {Remove-Item -LiteralPath $pendingFile -ErrorAction SilentlyContinue}
+        return
+    }
+    $rows=@($Pending | ForEach-Object {[ordered]@{id=$_.id; name="$($_.name)"; address="$($_.address)"; firstSeenUnix=[DateTimeOffset]::new($script:PairPrompted[$_.id]).ToUnixTimeSeconds()}})
+    $tmp="$pendingFile.tmp"
+    [IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $rows -Depth 3))
+    [IO.File]::Move($tmp, $pendingFile, $true)
 }
 
 function Move-Game($pr,$bounds){
@@ -209,5 +222,6 @@ function Start-Bridge {
     } finally {
         if ($script:Tray) {$script:Tray.Visible=$false; $script:Tray.Dispose()}
         Set-Health ''; Write-Status 'Watcher stopped'
+        if (Test-Path -LiteralPath $pendingFile) {Remove-Item -LiteralPath $pendingFile -ErrorAction SilentlyContinue}
     }
 }

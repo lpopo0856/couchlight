@@ -27,7 +27,7 @@
 
 Couchlight 執行時，右下角時鐘旁的通知區會有它的圖示。雙擊開啟控制台；按右鍵可以配對、開啟 Sunshine 管理頁、切換語言或停止。
 
-**配對：** 在 Moonlight 選這台電腦，Couchlight 會自動跳出 PIN 視窗，輸入 Moonlight 顯示的 PIN 按「配對」即可，不需要進入 Sunshine 網頁。Sunshine 的管理密碼由 Couchlight 管理（帳號 `couchlight`，隨機產生，只有你的 Windows 帳號能解密）；「帳號密碼…」可以顯示和複製，隨時都能自己登入。
+**配對：** 在 Moonlight 選這台電腦，Couchlight 會自動跳出 PIN 視窗，輸入 Moonlight 顯示的 PIN 按「配對」即可，不需要進入 Sunshine 網頁。視窗會顯示請求來自哪裡（你的區網、VPN 或網際網路）和剩餘的有效時間；不認得的裝置按「拒絕」。在已配對清單裡按「暫停」，可以讓某台裝置暫時不能連線，而不必解除配對。Sunshine 的管理密碼由 Couchlight 管理（帳號 `couchlight`，隨機產生，只有你的 Windows 帳號能解密）；「帳號密碼…」可以顯示和複製，隨時都能自己登入。
 
 **語言：** English、繁體中文、简体中文、日本語、한국어。預設跟隨 Windows 顯示語言；按控制台右上角的地球按鈕（或工作列圖示選單裡的地球項目）可以改成其他語言。
 
