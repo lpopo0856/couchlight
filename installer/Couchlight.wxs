@@ -72,7 +72,7 @@
       ViGEmBus (recorded in the profile folder), ask whether to remove those too. Programs the user installed are
       never listed. The removal itself runs after this uninstall ends, with its own administrator approval.
     -->
-    <CustomAction Id="OfferComponentRemoval" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; components-uninstall-prompt"
+    <CustomAction Id="OfferComponentRemoval" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; components-uninstall-prompt -ProductCode [ProductCode]"
                   Execute="immediate" Return="ignore" Impersonate="yes" />
     <!-- After installing or upgrading, start the watcher again if Couchlight starts with Windows. -->
     <CustomAction Id="ResumeCouchlight" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Couchlight.exe&quot; resume"

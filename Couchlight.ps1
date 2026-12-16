@@ -15,7 +15,8 @@ param(
     [ValidateSet('auto','h264','hevc','av1')][string]$Codec='auto',
     [string]$ProfileDir,
     [string]$PairingId,
-    [string]$Only   # components-install: comma-separated keys (sunshine, vdd, vigembus); default: whatever is missing
+    [string]$Only,  # components-install: comma-separated keys (sunshine, vdd, vigembus); default: whatever is missing
+    [string]$ProductCode   # components-uninstall-prompt: the MSI being uninstalled (Couchlight's own product code)
 )
 $ErrorActionPreference='Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -155,9 +156,11 @@ if ($Action -eq 'components-install') {
     }
     try {
         $keys = @((Get-Content -LiteralPath $planFile -Raw).Trim() -split ',' | Where-Object { $_ -in $script:Components.Keys })
-        if (Install-Components $keys) { New-Item -ItemType File -Force -Path $flag | Out-Null }
-        # A Sunshine that Couchlight just installed has no admin account yet: create one so Couchlight can use its API.
-        if ('sunshine' -in $keys -and !(Test-Path -LiteralPath $credFile)) {
+        $result = Install-Components $keys
+        if ($result.Restart) { New-Item -ItemType File -Force -Path $flag | Out-Null }
+        # A Sunshine that Couchlight just installed gets Couchlight's admin login and a freshly pinned certificate,
+        # also when a login file is left over from a Sunshine that was removed.
+        if ('sunshine' -in $result.Installed) {
             Reset-SunshineCredential $SunshineLog
             Restart-Service SunshineService -ErrorAction SilentlyContinue
         }
@@ -171,7 +174,12 @@ if ($Action -eq 'components-remove') {
     if (!$owned) { 'Couchlight did not install any component that is still present.'; return }
     $code = Start-ComponentCleanup $owned -Wait
     if ($code -eq 1223) { throw 'Administrator approval was declined.' }
-    "Removed: $(($owned | ForEach-Object { $script:Components[$_.Key].Name }) -join ', ')"
+    # The script forgets what it removed and keeps a record of anything it could not remove.
+    $left = @(Get-OwnedComponents | ForEach-Object { $_.Key })
+    $gone = @($owned | Where-Object { $_.Key -notin $left } | ForEach-Object { $script:Components[$_.Key].Name })
+    $kept = @($owned | Where-Object { $_.Key -in $left } | ForEach-Object { $script:Components[$_.Key].Name })
+    if ($kept) { throw "Not removed: $($kept -join ', '). Removed: $(if ($gone) { $gone -join ', ' } else { '-' }). See $homeDir\components.log" }
+    "Removed: $($gone -join ', ')"
     return
 }
 # The MSI runs this while Couchlight is being uninstalled: offer to remove what Couchlight installed, nothing else.
@@ -186,7 +194,8 @@ if ($Action -eq 'components-uninstall-prompt') {
     $owner = Get-Process msiexec -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
     $hwnd = if ($owner) { $owner.MainWindowHandle } else { [IntPtr]::Zero }
     $answer = [Couchlight.Native]::MessageBoxW($hwnd, (T 'components_uninstall_ask' $names), 'Couchlight', $MB_YESNO -bor $MB_ICONQUESTION -bor $MB_DEFBUTTON2 -bor $MB_SETFOREGROUND -bor $MB_TOPMOST)
-    if ($answer -eq 6) { Start-ComponentCleanup $owned }   # IDYES
+    # IDYES. The cleanup waits until Couchlight's own uninstall has finished (by its product code), then asks for approval.
+    if ($answer -eq 6) { Start-ComponentCleanup $owned -WaitForProduct $(if ($ProductCode -match '^\{[0-9A-Fa-f-]{36}\}$') { $ProductCode } else { '' }) }
     return
 }
 

@@ -221,20 +221,27 @@ foreach ($k in $script:Components.Keys) {
     Check ($c.Sha256 -match '^[0-9a-f]{64}$' -and $c.Url -like 'https://github.com/*' -and $c.Url.EndsWith($c.File) -and $c.Signer -like 'CN=*') "Component $k is pinned"
 }
 Check ([bool](Select-String -Path (Join-Path $root 'installer\Couchlight.wxs') -Pattern 'components-uninstall-prompt' -SimpleMatch)) 'MSI offers removal of components on uninstall'
+Check ((Get-Content (Join-Path $root 'installer\Couchlight.wxs') -Raw).Contains('components-uninstall-prompt -ProductCode [ProductCode]')) 'Uninstall prompt knows which product is being removed'
 Check ((Get-Content (Join-Path $root 'installer\Couchlight.wxs') -Raw) -match 'OfferComponentRemoval" After="RemoveAutostart" Condition="[^"]*NOT UPGRADINGPRODUCTCODE AND UILevel &gt; 2') 'Removal prompt: real uninstall with UI only'
 $savedHome = $script:homeDir; $script:homeDir = Join-Path ([IO.Path]::GetTempPath()) "couchlight-comp-$PID"
 try {
     Check (@(Read-OwnedRecords).Count -eq 0) 'No ownership file: nothing owned'
-    Save-OwnedRecords @([pscustomobject]@{ Key = 'sunshine'; ProductCode = 'x' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf' }, [pscustomobject]@{ Key = 'other'; ProductCode = '{00000000-0000-0000-0000-000000000000}' })
+    Save-OwnedRecords @([pscustomobject]@{ Key = 'sunshine'; ProductCode = 'x' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf'; FirstInstall = '20261213T114838Z' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0002'; InfName = 'oem13.inf' }, [pscustomobject]@{ Key = 'other'; ProductCode = '{00000000-0000-0000-0000-000000000000}' })
     $recs = @(Read-OwnedRecords)
     Check ((@($recs | Where-Object { Test-OwnedRecord $_ }).Key -join ',') -eq 'vdd') 'Malformed or unknown ownership records are ignored'
     Check (@(Get-OwnedComponents).Count -eq 0) 'Records of programs no longer present are not offered'
-    $ps = New-ComponentCleanupScript @([pscustomobject]@{ Key = 'vigembus'; ProductCode = '{11111111-2222-3333-4444-555555555555}' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf'; SettingsCreated = $false })
+    $ps = New-ComponentCleanupScript @([pscustomobject]@{ Key = 'vigembus'; ProductCode = '{11111111-2222-3333-4444-555555555555}'; InstallDate = '20261213' }, [pscustomobject]@{ Key = 'vdd'; InstanceId = 'ROOT\DISPLAY\0001'; InfName = 'oem12.inf'; FirstInstall = '20261213T114838Z'; SettingsCreated = $false }) -WaitForProduct '{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}'
     $err = $null; [void][Management.Automation.Language.Parser]::ParseInput($ps, [ref]$null, [ref]$err)
     Check (!$err) 'Cleanup script parses'
-    Check ($ps.Contains("'/x', '{11111111-2222-3333-4444-555555555555}'") -and $ps.Contains("/remove-device 'ROOT\DISPLAY\0001'") -and $ps.Contains("/delete-driver 'oem12.inf'")) 'Cleanup removes exactly the recorded items'
+    Check ($ps.Contains("`$code = '{11111111-2222-3333-4444-555555555555}'") -and $ps.Contains("`$inst = 'ROOT\DISPLAY\0001'; `$inf = 'oem12.inf'; `$first = '20261213T114838Z'") -and ([regex]::Matches($ps, 'msiexec\.exe|pnputil\.exe /remove-device')).Count -eq 2) 'Cleanup removes exactly the recorded items'
+    Check ($ps.Contains("`$hw -contains 'Root\MttVDD' -and `$bound -eq `$inf -and `$fd -eq `$first") -and $ps.Contains("(Get-ProductState `$code) -eq 5 -and (!`$date -or `$info -eq `$date)")) 'Cleanup checks each program is still the one Couchlight installed'
+    Check ($ps.Contains('$failed += ') -and $ps.Contains('if ($failed.Count) { exit 1 }') -and $ps.Contains('$forget -notcontains')) 'A failed removal keeps its record and is reported'
+    Check ($ps.Contains('if (!$others.Count)')) 'The VDD driver package is kept while another device uses it'
     Check (!$ps.Contains('VirtualDisplayDriver')) 'Cleanup keeps a VDD settings folder Couchlight did not create'
-    Check ($ps.Contains('Global\_MSIExecute') -and $ps.Contains('-Verb RunAs')) 'Cleanup waits for the uninstall, then asks for approval'
+    Check ($ps.Contains("`$me = '{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}'") -and $ps.Contains('exit 1602') -and $ps.Contains('Global\_MSIExecute') -and $ps.Contains('-Verb RunAs')) 'Cleanup waits for Couchlight''s uninstall to finish, then asks for approval'
+    $ps51 = Join-Path $script:homeDir 'parse51.ps1'; [void][IO.Directory]::CreateDirectory($script:homeDir); [IO.File]::WriteAllText($ps51, $ps, [Text.UTF8Encoding]::new($true))
+    $out51 = & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "`$e = `$null; [void][Management.Automation.Language.Parser]::ParseFile('$ps51', [ref]`$null, [ref]`$e); `$e.Count"
+    Check ("$out51".Trim() -eq '0') 'Cleanup script parses in Windows PowerShell 5.1'
 
     # Waiting pairing requests the watcher shares with the control panel and the PIN window
     $savedPending = $script:pendingFile; $script:pendingFile = Join-Path $script:homeDir 'pairing-pending.json'

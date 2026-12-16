@@ -482,7 +482,7 @@ function Open-SunshineAdmin([switch]$Standalone) {
 # Checked at most every 30 seconds (it queries devices and installed programs); Reset clears the cache.
 function Get-MissingComponentNames([switch]$Reset) {
     if ($Reset -or !$script:MissingAt -or ((Get-Date) - $script:MissingAt).TotalSeconds -ge 30) {
-        $script:Missing = @(Get-ComponentState | Where-Object { !$_.Installed } | ForEach-Object { $script:Components[$_.Key].Name })
+        $script:Missing = @(Get-ComponentState -SkipOwnership | Where-Object { !$_.Installed } | ForEach-Object { $script:Components[$_.Key].Name })
         $script:MissingAt = Get-Date
     }
     $script:Missing
@@ -571,13 +571,19 @@ function Update-BridgeStatus {
         $script:BtnToggle.Text = if ($running) { T 'stop' } else { T 'start' }
         $script:BtnSetup.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($cfg) { [Drawing.FontStyle]::Regular } else { [Drawing.FontStyle]::Bold }))
 
-        $missing = @(Get-MissingComponentNames)
+        # Missing programs matter until Couchlight is set up. A working setup may use another virtual display
+        # driver or no controller driver at all, so it is not nagged; Required programs… stays available.
+        $badProfile = !$cfg -and $script:ProfileError -and (Test-Path $script:profileFile)
+        $missing = @(if (!$cfg -and !$badProfile) { Get-MissingComponentNames })
         $script:BtnComponents.Font = [Drawing.Font]::new($script:BtnToggle.Font, $(if ($missing) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular }))
-        if ($missing) {
+        if ($badProfile) {
+            $script:Hint.Text = (T 'the_profile_is_invalid_click_setup') + $script:ProfileError
+            $script:Hint.ForeColor = $c.Amber
+        } elseif ($missing) {
             $script:Hint.Text = T 'missing_components_hint' ($missing -join ', ')
             $script:Hint.ForeColor = $c.Amber
         } elseif (!$cfg) {
-            $script:Hint.Text = if ($script:ProfileError -and (Test-Path $script:profileFile)) { (T 'the_profile_is_invalid_click_setup') + $script:ProfileError } else { T 'not_set_up_yet_click_setup' }
+            $script:Hint.Text = T 'not_set_up_yet_click_setup'
             $script:Hint.ForeColor = $c.Amber
         } else { $script:Hint.Text = '' }
         $script:Hint.Visible = [bool]$script:Hint.Text
@@ -784,8 +790,8 @@ function New-BridgeWindow {
     })
     $form.Add_Shown({
         Update-BridgeStatus; $script:Timer.Start()
-        # First run with something missing: offer to install it.
-        if (!(Test-Path (Join-Path $script:homeDir 'components-seen.txt')) -and @(Get-MissingComponentNames).Count) {
+        # First run (no settings yet) with something missing: offer to install it. Upgrades from 0.7 are not interrupted.
+        if (!(Test-Path $script:profileFile) -and !(Test-Path (Join-Path $script:homeDir 'components-seen.txt')) -and @(Get-MissingComponentNames).Count) {
             $script:Form.BeginInvoke([Action] { Show-ComponentsDialog; [void](Get-MissingComponentNames -Reset); Update-BridgeStatus }) | Out-Null
         }
     })

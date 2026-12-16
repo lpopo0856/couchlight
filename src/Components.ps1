@@ -54,18 +54,42 @@ function Get-VddDevices {
         Where-Object { $_.HardwareID -contains $script:VddHardwareId })
 }
 
-# Installed state of every component, whoever installed it.
-function Get-ComponentState {
-    $entries = @(Get-UninstallEntries)
-    $owned = @(Get-OwnedComponents)
-    foreach ($key in $script:Components.Keys) {
-        $installed = switch ($key) {
-            'sunshine' { [bool](Get-Service SunshineService -ErrorAction SilentlyContinue) -or [bool]($entries | Where-Object Name -eq 'Sunshine') }
-            'vdd'      { (Get-VddDevices).Count -gt 0 }
-            'vigembus' { [bool](Get-Service ViGEmBus -ErrorAction SilentlyContinue) }
+function Test-ComponentInstalled([string]$Key, $Entries) {
+    switch ($Key) {
+        'sunshine' {
+            if ($null -eq $Entries) { $Entries = @(Get-UninstallEntries) }
+            [bool](Get-Service SunshineService -ErrorAction SilentlyContinue) -or [bool]($Entries | Where-Object Name -eq 'Sunshine')
         }
-        [pscustomobject]@{ Key = $key; Installed = $installed; Owned = [bool]($owned | Where-Object Key -eq $key) }
+        'vdd'      { (Get-VddDevices).Count -gt 0 }
+        'vigembus' { [bool](Get-Service ViGEmBus -ErrorAction SilentlyContinue) }
+        default    { $false }
     }
+}
+
+# Installed state of every component, whoever installed it. -SkipOwnership is the quick check for "what is missing".
+function Get-ComponentState([switch]$SkipOwnership) {
+    $entries = @(Get-UninstallEntries)
+    $owned = @(if (!$SkipOwnership) { Get-OwnedComponents })
+    foreach ($key in $script:Components.Keys) {
+        [pscustomobject]@{ Key = $key; Installed = (Test-ComponentInstalled $key $entries); Owned = [bool]($owned | Where-Object Key -eq $key) }
+    }
+}
+
+# What Windows knows about a device: its hardware ids, the driver package bound to it and when it was first installed.
+# A VDD Couchlight created is recognised by all three, never by its instance id alone (ROOT\DISPLAY\0000 is reused).
+function Get-DeviceIdentity([string]$InstanceId) {
+    $p = @(Get-PnpDeviceProperty -InstanceId $InstanceId -KeyName DEVPKEY_Device_HardwareIds, DEVPKEY_Device_DriverInfPath, DEVPKEY_Device_FirstInstallDate -ErrorAction SilentlyContinue)
+    if (!$p.Count) { return $null }
+    $first = ($p | Where-Object KeyName -eq 'DEVPKEY_Device_FirstInstallDate').Data
+    [pscustomobject]@{
+        HardwareIds  = @(($p | Where-Object KeyName -eq 'DEVPKEY_Device_HardwareIds').Data)
+        InfName      = [string]($p | Where-Object KeyName -eq 'DEVPKEY_Device_DriverInfPath').Data
+        FirstInstall = if ($first -is [datetime]) { $first.ToUniversalTime().ToString('yyyyMMddTHHmmssZ') } else { '' }
+    }
+}
+function Test-VddRecordCurrent($Record) {
+    $id = Get-DeviceIdentity $Record.InstanceId
+    [bool]($id -and $id.HardwareIds -contains $script:VddHardwareId -and $id.InfName -eq $Record.InfName -and $id.FirstInstall -eq $Record.FirstInstall)
 }
 
 # --- What Couchlight installed --------------------------------------------------------------------------------
@@ -86,7 +110,9 @@ function Save-OwnedRecords($Records) {
 function Test-OwnedRecord($Record) {
     switch ($Record.Key) {
         { $_ -in 'sunshine', 'vigembus' } { return $Record.ProductCode -is [string] -and $Record.ProductCode -match '^\{[0-9A-Fa-f-]{36}\}$' }
-        'vdd' { return $Record.InstanceId -is [string] -and $Record.InfName -is [string] -and $Record.InstanceId -match '^ROOT\\[A-Za-z0-9_]+\\\d{4}$' -and $Record.InfName -match '^oem\d+\.inf$' }
+        'vdd' { return $Record.InstanceId -is [string] -and $Record.InfName -is [string] -and $Record.FirstInstall -is [string] -and
+                       $Record.InstanceId -match '^ROOT\\[A-Za-z0-9_]+\\\d{4}$' -and $Record.InfName -match '^oem\d+\.inf$' -and
+                       $Record.FirstInstall -match '^\d{8}T\d{6}Z$' }
     }
     $false
 }
@@ -96,8 +122,8 @@ function Get-OwnedComponents {
     foreach ($r in Read-OwnedRecords) {
         if (!(Test-OwnedRecord $r)) { continue }
         $present = switch ($r.Key) {
-            'vdd' { [bool](Get-CimInstance Win32_PnPEntity -Filter "DeviceID='$($r.InstanceId -replace '\\', '\\')'" -ErrorAction SilentlyContinue) }
-            # Same product code and the same install date: a copy the user reinstalled later is not Couchlight's.
+            'vdd' { Test-VddRecordCurrent $r }
+            # Same product code and the same install date (a day): a copy the user reinstalled on a later day is not Couchlight's.
             default { (Get-MsiProductState $r.ProductCode) -eq 5 -and (!$r.InstallDate -or (Get-MsiInstallDate $r.ProductCode) -eq $r.InstallDate) }
         }
         if ($present) { $r }
@@ -161,17 +187,20 @@ function Invoke-Installer([string]$Name, [string]$File, [string[]]$Arguments, [s
     $p.ExitCode -eq 3010
 }
 
-# Runs as administrator. Copies each verified download into a folder only administrators can change, checks it
-# again there, installs it silently and records what was installed. Returns $true when Windows wants a restart.
+# Runs as administrator. Copies each verified download into a new, randomly named folder under Windows\Temp, checks
+# it again there, installs it silently and records what was installed. A program that appeared since the user agreed
+# (installed some other way) is skipped and not recorded. Returns Restart (Windows wants one) and Installed (keys).
 function Install-Components([string[]]$Keys) {
     $work = Join-Path $env:WINDIR "Temp\Couchlight-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path $work | Out-Null
     $log = Join-Path $script:homeDir 'components.log'
     $records = [Collections.Generic.List[object]]::new(@(Read-OwnedRecords))
     $restart = $false
+    $done = @()
     try {
         foreach ($key in $Keys) {
             $c = $script:Components[$key]
+            if (Test-ComponentInstalled $key) { Add-Content -LiteralPath $log "$(Get-Date -Format s) $($c.Name) is already installed; skipped"; continue }
             $src = Join-Path (Get-DownloadDir) $c.File
             $file = Join-Path $work $c.File
             Copy-Item -LiteralPath $src -Destination $file
@@ -204,27 +233,37 @@ function Install-Components([string[]]$Keys) {
                     $reboot = $false
                     $record.InstanceId = [DeviceSetup]::CreateRootDevice((Join-Path $dir 'MttVDD.inf'), $script:VddHardwareId, [ref]$reboot)
                     $restart = $restart -or $reboot
-                    $driver = Get-CimInstance Win32_PnPSignedDriver -Filter "DeviceID='$($record.InstanceId -replace '\\', '\\')'" | Select-Object -First 1
-                    $record.InfName = $driver.InfName
+                    # Windows may need a moment before it reports the bound driver.
+                    $id = $null
+                    for ($i = 0; $i -lt 15; $i++) {
+                        $id = Get-DeviceIdentity $record.InstanceId
+                        if ($id -and $id.InfName -and $id.FirstInstall) { break }
+                        Start-Sleep 1
+                    }
+                    $record.InfName = "$($id.InfName)"; $record.FirstInstall = "$($id.FirstInstall)"
+                    if (!(Test-OwnedRecord ([pscustomobject]$record))) { Add-Content -LiteralPath $log "$(Get-Date -Format s) Could not read the new display device's driver; it will not be offered for removal" }
                 }
             }
             if ($record.ProductCode) { $record.InstallDate = Get-MsiInstallDate $record.ProductCode }
             $records.RemoveAll([Predicate[object]] { param($r) $r.Key -eq $key }) | Out-Null
             $records.Add([pscustomobject]$record)
             Save-OwnedRecords $records
+            $done += $key
             Add-Content -LiteralPath $log "$(Get-Date -Format s) Installed $($c.Name)"
         }
         # Sunshine lists displays when it starts; restart it so it sees a new virtual display.
-        if ('vdd' -in $Keys -and (Get-Service SunshineService -ErrorAction SilentlyContinue)) { Restart-Service SunshineService -ErrorAction SilentlyContinue }
+        if ('vdd' -in $done -and (Get-Service SunshineService -ErrorAction SilentlyContinue)) { Restart-Service SunshineService -ErrorAction SilentlyContinue }
     } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-    $restart
+    [pscustomobject]@{ Restart = $restart; Installed = $done }
 }
 
 # --- Remove what Couchlight installed --------------------------------------------------------------------------
 
 # A Windows PowerShell 5.1 script (it must outlive Couchlight's own files and bundled PowerShell) that waits until
-# no Windows Installer operation is running, asks for administrator approval and removes the given components.
-function New-ComponentCleanupScript($Records, [switch]$NoWait) {
+# Couchlight's uninstall has finished, asks for administrator approval and removes the given components. Each one is
+# checked again right before removal; one that is no longer what Couchlight installed is left alone and forgotten.
+# A record is kept when its removal fails, and the script then exits with 1.
+function New-ComponentCleanupScript($Records, [switch]$NoWait, [string]$WaitForProduct) {
     $q = { param($s) "'" + ($s -replace "'", "''") + "'" }
     $lines = [Collections.Generic.List[string]]::new()
     $lines.Add('# Couchlight: remove programs that Couchlight installed. Generated; deletes itself when done.')
@@ -232,50 +271,78 @@ function New-ComponentCleanupScript($Records, [switch]$NoWait) {
     $lines.Add('$ErrorActionPreference = ''Continue''')
     $lines.Add("`$owned = $(& $q (Get-OwnedFile))")
     $lines.Add("`$log = $(& $q (Join-Path $script:homeDir 'components.log'))")
+    $lines.Add('function Write-Log($m) { Add-Content -LiteralPath $log "$(Get-Date -Format s) $m" -ErrorAction SilentlyContinue }')
+    $lines.Add('function Get-ProductState($c) { try { [int](New-Object -ComObject WindowsInstaller.Installer).ProductState($c) } catch { -1 } }')
     $lines.Add('if (!$Elevated) {')
     if (!$NoWait) {
-        $lines.Add('    # Wait for the Couchlight uninstall (or any other installation) to finish.')
-        $lines.Add('    for ($i = 0; $i -lt 600; $i++) { $m = $null; if (![Threading.Mutex]::TryOpenExisting(''Global\_MSIExecute'', [ref]$m)) { break }; $m.Dispose(); Start-Sleep 1 }')
+        if ($WaitForProduct -match '^\{[0-9A-Fa-f-]{36}\}$') {
+            $lines.Add('    # Wait until Couchlight itself is uninstalled. If that never happens (cancelled), remove nothing.')
+            $lines.Add("    `$me = $(& $q $WaitForProduct)")
+            $lines.Add('    for ($i = 0; $i -lt 900 -and (Get-ProductState $me) -eq 5; $i++) { Start-Sleep 1 }')
+            $lines.Add('    if ((Get-ProductState $me) -eq 5) { Write-Log ''Couchlight is still installed; nothing removed''; Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue; exit 1602 }')
+        }
+        $lines.Add('    # Then wait for any other installation to finish. If Windows will not say (access denied), wait 10 s and go on.')
+        $lines.Add('    for ($i = 0; $i -lt 120; $i++) {')
+        $lines.Add('        $m = $null; $busy = $true')
+        $lines.Add('        try { $busy = [Threading.Mutex]::TryOpenExisting(''Global\_MSIExecute'', [Security.AccessControl.MutexRights]::Synchronize, [ref]$m) } catch { $busy = $i -lt 10 }')
+        $lines.Add('        if ($m) { $m.Dispose() }')
+        $lines.Add('        if (!$busy) { break }; Start-Sleep 1')
+        $lines.Add('    }')
         $lines.Add('    Start-Sleep 2')
     }
     $lines.Add('    try { $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @(''-NoProfile'', ''-ExecutionPolicy'', ''Bypass'', ''-File'', "`"$PSCommandPath`"", ''-Elevated'') ; $code = $p.ExitCode } catch { $code = 1223 }')
     $lines.Add('    Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue')
     $lines.Add('    exit $code')
     $lines.Add('}')
-    $lines.Add('function Write-Log($m) { Add-Content -LiteralPath $log "$(Get-Date -Format s) $m" -ErrorAction SilentlyContinue }')
-    $lines.Add('$removed = @()')
+    $lines.Add('$forget = @(); $failed = @()')
     foreach ($r in $Records) {
         if (!(Test-OwnedRecord $r)) { continue }
         $name = $script:Components[$r.Key].Name
+        $key = & $q $r.Key
+        $lines.Add("Write-Log $(& $q "Removing $name")")
         switch ($r.Key) {
             'vdd' {
-                $lines.Add("Write-Log $(& $q "Removing $name")")
-                $lines.Add("pnputil.exe /remove-device $(& $q $r.InstanceId) | Out-Null")
-                $lines.Add("pnputil.exe /delete-driver $(& $q $r.InfName) /uninstall /force | Out-Null")
-                if ($r.SettingsCreated) { $lines.Add("Remove-Item -LiteralPath $(& $q $script:VddSettingsDir) -Recurse -Force -ErrorAction SilentlyContinue") }
+                $lines.Add("`$inst = $(& $q $r.InstanceId); `$inf = $(& $q $r.InfName); `$first = $(& $q $r.FirstInstall)")
+                $lines.Add('$p = @(Get-PnpDeviceProperty -InstanceId $inst -KeyName DEVPKEY_Device_HardwareIds, DEVPKEY_Device_DriverInfPath, DEVPKEY_Device_FirstInstallDate -ErrorAction SilentlyContinue)')
+                $lines.Add('$hw = @(($p | Where-Object KeyName -eq ''DEVPKEY_Device_HardwareIds'').Data); $bound = [string]($p | Where-Object KeyName -eq ''DEVPKEY_Device_DriverInfPath'').Data')
+                $lines.Add('$fd = ($p | Where-Object KeyName -eq ''DEVPKEY_Device_FirstInstallDate'').Data; $fd = if ($fd -is [datetime]) { $fd.ToUniversalTime().ToString(''yyyyMMddTHHmmssZ'') } else { '''' }')
+                $lines.Add("if (`$hw -contains $(& $q $script:VddHardwareId) -and `$bound -eq `$inf -and `$fd -eq `$first) {")
+                $lines.Add('    # Delete the driver package only if no other device uses it.')
+                $lines.Add('    $others = @(Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.InfName -eq $inf -and $_.DeviceID -ne $inst })')
+                $lines.Add('    pnputil.exe /remove-device $inst | Out-Null; $rc = $LASTEXITCODE')
+                $lines.Add('    if ($rc -eq 0 -or $rc -eq 3010) {')
+                $lines.Add('        if (!$others.Count) { pnputil.exe /delete-driver $inf /uninstall /force | Out-Null; Write-Log "driver package exit code $LASTEXITCODE" }')
+                if ($r.SettingsCreated) { $lines.Add("        Remove-Item -LiteralPath $(& $q $script:VddSettingsDir) -Recurse -Force -ErrorAction SilentlyContinue") }
+                $lines.Add("        `$forget += $key; Write-Log $(& $q "$name removed")")
+                $lines.Add("    } else { `$failed += $key; Write-Log ($(& $q "$name not removed, exit code ") + `$rc) }")
+                $lines.Add("} else { `$forget += $key; Write-Log $(& $q "$name is no longer the device Couchlight installed; left alone") }")
             }
             default {
-                $lines.Add("Write-Log $(& $q "Removing $name")")
-                $lines.Add("`$p = Start-Process msiexec.exe -ArgumentList '/x', $(& $q $r.ProductCode), '/qn', '/norestart' -Wait -PassThru")
-                $lines.Add("Write-Log (""$name exit code "" + `$p.ExitCode)")
+                $lines.Add("`$code = $(& $q $r.ProductCode); `$date = $(& $q "$($r.InstallDate)")")
+                $lines.Add('$info = ''''; try { $info = [string](New-Object -ComObject WindowsInstaller.Installer).ProductInfo($code, ''InstallDate'') } catch { }')
+                $lines.Add('if ((Get-ProductState $code) -eq 5 -and (!$date -or $info -eq $date)) {')
+                $lines.Add('    $p = Start-Process msiexec.exe -ArgumentList ''/x'', $code, ''/qn'', ''/norestart'' -Wait -PassThru')
+                $lines.Add("    if (@(0, 1605, 1641, 3010) -contains `$p.ExitCode) { `$forget += $key; Write-Log $(& $q "$name removed") }")
+                $lines.Add("    else { `$failed += $key; Write-Log ($(& $q "$name not removed, exit code ") + `$p.ExitCode) }")
+                $lines.Add("} else { `$forget += $key; Write-Log $(& $q "$name is gone or was reinstalled; left alone") }")
             }
         }
-        $lines.Add("`$removed += $(& $q $r.Key)")
     }
-    $lines.Add('# Forget what was removed; keep any other records.')
+    $lines.Add('# Forget what was removed (or is no longer Couchlight''s); keep records of anything that failed.')
     $lines.Add('if (Test-Path -LiteralPath $owned) {')
     $lines.Add('    $all = Get-Content -LiteralPath $owned -Raw | ConvertFrom-Json   # assigned first: 5.1 does not unroll the array in a pipe')
-    $lines.Add('    $left = @($all | Where-Object { $removed -notcontains $_.Key })')
+    $lines.Add('    $left = @($all | Where-Object { $forget -notcontains $_.Key })')
     $lines.Add('    if ($left.Count) { ConvertTo-Json -InputObject $left -Depth 4 | Set-Content -LiteralPath $owned -Encoding UTF8 } else { Remove-Item -LiteralPath $owned }')
     $lines.Add('}')
+    $lines.Add('if ($failed.Count) { exit 1 }')
     $lines.Add('exit 0')
     $lines -join "`r`n"
 }
 
 # Writes the cleanup script to %TEMP% and starts it with Windows PowerShell. With -Wait it also waits for it.
-function Start-ComponentCleanup($Records, [switch]$Wait) {
+function Start-ComponentCleanup($Records, [switch]$Wait, [string]$WaitForProduct) {
     $path = Join-Path ([IO.Path]::GetTempPath()) "couchlight-cleanup-$([guid]::NewGuid().ToString('N').Substring(0, 12)).ps1"
-    [IO.File]::WriteAllText($path, (New-ComponentCleanupScript $Records -NoWait:$Wait), [Text.UTF8Encoding]::new($true))
+    [IO.File]::WriteAllText($path, (New-ComponentCleanupScript $Records -NoWait:$Wait -WaitForProduct $WaitForProduct), [Text.UTF8Encoding]::new($true))
     $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $p = Start-Process $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$path`"") -WindowStyle Hidden -PassThru
     if ($Wait) { $p.WaitForExit(); return $p.ExitCode }
