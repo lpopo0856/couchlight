@@ -4,13 +4,15 @@
 
 - **Couchlight installs what it needs.** On first launch, if Sunshine, the Virtual Display Driver or ViGEmBus is missing, the new **Required programs** window lists the exact official releases it will download from GitHub (fixed versions, SHA-256 and publisher signature checked) and installs them with one administrator approval. Programs already installed are left alone. A Sunshine installed this way gets Couchlight's managed admin login straight away.
 - **Uninstall asks about them.** Couchlight remembers what it installed. Uninstalling Couchlight asks whether to remove those programs too; programs you installed yourself are never listed. Also available any time from **Required programs… → Remove what Couchlight installed…**.
-- **Pairing window: know who is asking.** It shows where the request comes from (your network, a VPN or the internet, in green, amber or red) and a countdown to Sunshine's 5-minute limit, warns that the device name proves nothing, and suggests the device's own name instead of a fixed one. New **Deny** button refuses a request you don't recognise. The list refreshes by itself, so a second request shows up without closing the window.
+- **Pairing window: know who is asking.** It shows where the request comes from (your network, a VPN or the internet, in green, amber or red) and a countdown to Sunshine's 5-minute limit, warns that the device name proves nothing, and suggests the device's own name instead of a fixed one. New **Deny** button refuses a request you don't recognise. The list refreshes by itself, so a second request shows up without closing the window. If the selected request expires or is cancelled, the PIN box is cleared and Couchlight never moves on to another device by itself.
 - **Pause a paired device** without unpairing it (Sunshine 2025 or later), and resume it later. Paused devices are marked in the control panel.
 - The control panel says when a device is waiting to pair and makes **Pair a device…** bold, in case the PIN window is hidden behind other windows.
 - New commands: `components`, `components-install`, `components-remove`.
 - README: install steps rewritten for the MSI and required programs.
 - **Recover works after a restart.** When the saved monitor layout no longer matches (Windows can renumber the graphics card after a restart), Couchlight now turns off just the virtual display and gives the main screen back to the monitor that had it. *Recover* reports an error if the virtual display is still on, instead of always saying "Restored".
 - Fixed: control-panel buttons such as Sunshine's *Start / Stop* and *Turn on / off start with Windows* showed an error although they had worked.
+- Error messages in the control panel show just the message, without PowerShell's source lines or garbled characters.
+- Installing required programs: if several steps fail, every error is shown, and a needed Windows restart is mentioned even when a later program failed.
 - Fixed: installing a rebuilt MSI with the same version number registered Couchlight twice; it now replaces the installed copy.
 
 ## 0.7.0 — preview

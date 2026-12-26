@@ -189,8 +189,9 @@ function Invoke-Installer([string]$Name, [string]$File, [string[]]$Arguments, [s
 
 # Runs as administrator. Copies each verified download into a new, randomly named folder under Windows\Temp, checks
 # it again there, installs it silently and records what was installed. A program that appeared since the user agreed
-# (installed some other way) is skipped and not recorded. Returns Restart (Windows wants one) and Installed (keys).
-function Install-Components([string[]]$Keys) {
+# (installed some other way) is skipped and not recorded. Creates $RestartFlag when Windows wants a restart, also when
+# a later component fails.
+function Install-Components([string[]]$Keys, [string]$RestartFlag) {
     $work = Join-Path $env:WINDIR "Temp\Couchlight-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path $work | Out-Null
     $log = Join-Path $script:homeDir 'components.log'
@@ -253,8 +254,26 @@ function Install-Components([string[]]$Keys) {
         }
         # Sunshine lists displays when it starts; restart it so it sees a new virtual display.
         if ('vdd' -in $done -and (Get-Service SunshineService -ErrorAction SilentlyContinue)) { Restart-Service SunshineService -ErrorAction SilentlyContinue }
-    } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-    [pscustomobject]@{ Restart = $restart; Installed = $done }
+    } finally {
+        if ($restart) { New-Item -ItemType File -Force -Path $RestartFlag | Out-Null }
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Install-Components, then Couchlight's admin login and a freshly pinned certificate for a Sunshine it just installed:
+# also when a login file is left over from a removed Sunshine, and also when a later component failed.
+function Install-ComponentsAndLogin([string[]]$Keys, [string]$RestartFlag, [string]$SunshineLog) {
+    $before = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
+    $errors = @()
+    try { Install-Components $Keys $RestartFlag } catch { $errors += $_.Exception.Message }
+    $after = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
+    if ($after -and $after -ne $before) {
+        try {
+            Reset-SunshineCredential $SunshineLog
+            Restart-Service SunshineService -ErrorAction SilentlyContinue
+        } catch { $errors += $_.Exception.Message }
+    }
+    if ($errors) { throw ($errors -join "`n") }
 }
 
 # --- Remove what Couchlight installed --------------------------------------------------------------------------

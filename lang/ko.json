@@ -183,5 +183,5 @@
   "pause_failed": "Sunshine이 이 변경을 받아들이지 않았습니다.",
   "client_paused_suffix": " (일시 중지됨)",
   "pairing_waiting_row": "기기 {0}대가 페어링을 기다리고 있습니다. [기기 페어링…]을 누르세요",
-  "pair_request_gone": "보고 있던 요청이 사라졌습니다(만료 또는 취소). PIN을 입력하기 전에 남은 요청을 확인하세요."
+  "pair_choose": "다른 기기가 대기 중입니다. PIN을 입력하기 전에 목록에서 선택하고 누구인지 확인하세요."
 }

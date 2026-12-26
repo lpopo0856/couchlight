@@ -139,7 +139,7 @@ function Test-PairingInput([string]$PairingId, [string]$Pin, [string]$Name) {
 }
 
 # Where a pairing request comes from, judged by the address Sunshine saw: 'local' (this PC), 'lan' (private or
-# link-local), 'vpn' (100.64.0.0/10, e.g. Tailscale), 'internet' or 'unknown'. The device name is free text; this is not.
+# link-local), 'vpn' (100.64.0.0/10 or fd7a:115c:a1e0::/48, e.g. Tailscale), 'internet' or 'unknown'. The device name is free text; this is not.
 function Get-AddressKind([string]$Address) {
     $ip = $null
     if (![Net.IPAddress]::TryParse(($Address.Trim() -replace '^\[|\]$', ''), [ref]$ip)) { return 'unknown' }

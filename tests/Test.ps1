@@ -305,5 +305,90 @@ try {
     $script:Entry,$script:homeDir=$saved
     Check ($r[0].Ok -and $r[0].Err -eq '' -and $r[1].Ok -and "$($r[1].Out)".Trim() -eq 'hello') 'Successful command is not reported as an error'
     Check (!$r[2].Ok -and $r[2].Err -match 'broken') 'Failed command is reported'
+    # The real entry script hands over just its message, in any language
+    $run={
+        function Get-PwshPath {Join-Path $PSHOME 'pwsh.exe'}
+        $script:Entry=Join-Path $root 'Couchlight.ps1'; $script:homeDir=Join-Path ([IO.Path]::GetTempPath()) "couchlight-cli-$PID"
+        . ([scriptblock]::Create($cli))
+        Invoke-BridgeCli @('components-install','-Only','錯誤')
+    }
+    $r=& $run
+    $script:Entry,$script:homeDir=$saved
+    Check (!$r.Ok -and $r.Err -ceq 'Unknown component: 錯誤') "Failure message is exact: $($r.Err)"
+    Check (!$env:COUCHLIGHT_ERROR_FILE) 'The error file is not passed on to other programs'
 } finally {Remove-Item $stub -ErrorAction SilentlyContinue}
+
+# Pairing window: never move to another device by itself once the selected request is gone
+$pairing=foreach ($n in 'Update-PendingList','Select-PendingRequest','Update-PendingCard') {
+    $ast.Find({param($x) $x -is [Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq $n},$true).Extent.Text
+}
+$savedDlg,$savedUi=$script:Dlg,$script:Ui
+& {
+    function T([string]$Key) {$Key}
+    function Get-PendingPairings {$script:waiting}
+    function Read-PendingPairingFile {}
+    . ([scriptblock]::Create($pairing -join "`n"))
+    $script:Ui=@{Green=[Drawing.Color]::Green;Amber=[Drawing.Color]::Orange;Red=[Drawing.Color]::Red;Gray=[Drawing.Color]::Gray}
+    $a,$b,$c='a','b','c' | ForEach-Object {[pscustomobject]@{id=$_*32;name="TV $_";address='192.168.1.5'}}
+    function Open-Window([string]$Want) {
+        $script:Dlg=@{Want=$Want;Seen=@{};Error='';Note='';Lost=$false;Ended='';NameEdited=$false;Filling=$false}
+        $script:Dlg.Pending=[Windows.Forms.ComboBox]@{DropDownStyle='DropDownList';DisplayMember='Label'}
+        foreach ($k in 'Pair','Deny') {$script:Dlg[$k]=[Windows.Forms.Button]::new()}
+        foreach ($k in 'Card','Who','Where','Warn','Status') {$script:Dlg[$k]=[Windows.Forms.Label]::new()}
+        foreach ($k in 'Pin','Name') {$script:Dlg[$k]=[Windows.Forms.TextBox]::new()}
+        $script:Dlg.Pending.Add_SelectedIndexChanged({Select-PendingRequest})
+    }
+    function Show-Waiting {$script:waiting=$args; Update-PendingList}
+    function Get-Chosen {"$($script:Dlg.Pending.SelectedItem.Name)"}
+
+    Open-Window; Show-Waiting $a; $script:Dlg.Pin.Text='1234'
+    Check ((Get-Chosen) -eq 'TV a') 'The first waiting device is selected'
+    Show-Waiting $a $b
+    Check ((Get-Chosen) -eq 'TV a' -and $script:Dlg.Pin.Text -eq '1234') 'A second request keeps the selection and the PIN'
+    Show-Waiting $b
+    Check (!(Get-Chosen) -and $script:Dlg.Pin.Text -eq '' -and !$script:Dlg.Pair.Enabled) 'Selected request replaced: nothing selected, PIN cleared'
+    Check ($script:Dlg.Status.Text -eq "pair_already_gone`npair_choose") 'The window says why and what to do'
+    Show-Waiting $b $c
+    Check (!(Get-Chosen)) 'Still nothing selected after another refresh'
+    $script:Dlg.Pending.SelectedIndex=0
+    Check ((Get-Chosen) -eq 'TV b' -and $script:Dlg.Status.Text -eq '') 'The user can choose the next device'
+
+    Open-Window; Show-Waiting $a; $script:Dlg.Pin.Text='1234'; Show-Waiting
+    Check ($script:Dlg.Pin.Text -eq '' -and $script:Dlg.Status.Text -eq 'pair_already_gone') 'Selected request gone, none left: PIN cleared'
+    Show-Waiting $b
+    Check (!(Get-Chosen)) 'A device that arrives later is not selected by itself'
+
+    Open-Window $a.id; Show-Waiting $a $b; $script:Dlg.Pending.SelectedIndex=1; Show-Waiting $a; Show-Waiting $a $c
+    Check (!(Get-Chosen)) 'The device the window was opened for is not reselected by itself either'
+
+    Open-Window; Show-Waiting $a $b; $script:Dlg.Ended=$a.id; $script:Dlg.Note='denied'; Show-Waiting $b
+    Check (!(Get-Chosen) -and $script:Dlg.Status.Text -eq "denied`npair_choose") 'Deny keeps its confirmation'
+    Open-Window; Show-Waiting $a; $script:Dlg.Ended=$a.id; Show-Waiting; Show-Waiting $b
+    Check ((Get-Chosen) -eq 'TV b' -and $script:Dlg.Pin.Text -eq '') 'After a wrong PIN with nothing else waiting, the retry is selected'
+}
+$script:Dlg,$script:Ui=$savedDlg,$savedUi
+
+# Installing required programs: errors and the restart note survive a later failure (nothing is really installed)
+& {
+    $script:homeDir=Join-Path ([IO.Path]::GetTempPath()) "couchlight-inst-$PID"
+    $savedWin=$env:WINDIR
+    try {
+        [void][IO.Directory]::CreateDirectory("$($script:homeDir)\Temp")
+        foreach ($k in 'sunshine','vigembus') {Set-Content (Join-Path $script:homeDir $script:Components[$k].File) 'x'}
+        function Get-DownloadDir {$script:homeDir}
+        function Test-ComponentInstalled {$false}
+        function Test-ComponentFile {}
+        function Get-UninstallEntries {}
+        function Get-MsiProductCode {'{11111111-2222-3333-4444-555555555555}'}
+        function Get-MsiInstallDate {'20261226'}
+        function Restart-Service {throw 'must not be reached'}
+        function Reset-SunshineCredential {throw 'login failed'}
+        function Invoke-Installer([string]$Name) {if ($Name -like '*ViGEm*') {throw 'vigem failed'}; $true}
+        $flag=Join-Path $script:homeDir 'restart.flag'
+        $env:WINDIR=$script:homeDir
+        $message=try {Install-ComponentsAndLogin @('sunshine','vigembus') $flag 'x.log'; ''} catch {$_.Exception.Message}
+        Check ($message -eq "vigem failed`nlogin failed") "Both failures are reported: $message"
+        Check (Test-Path $flag) 'A needed restart is remembered when a later program fails'
+    } finally {$env:WINDIR=$savedWin; Remove-Item $script:homeDir -Recurse -Force -ErrorAction SilentlyContinue; $script:homeDir=$savedHome}
+}
 "PASS: $script:checks offline checks"

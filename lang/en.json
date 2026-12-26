@@ -183,5 +183,5 @@
   "pause_failed": "Sunshine did not accept the change.",
   "client_paused_suffix": " (paused)",
   "pairing_waiting_row": "{0} device(s) waiting to pair: click Pair a device…",
-  "pair_request_gone": "The request you were looking at is gone (expired or cancelled). Check the remaining one before typing a PIN."
+  "pair_choose": "Another device is waiting. Choose it in the list and check who it is before typing a PIN."
 }

@@ -183,5 +183,5 @@
   "pause_failed": "Sunshine 没有接受这项更改。",
   "client_paused_suffix": "（已暂停）",
   "pairing_waiting_row": "有 {0} 台设备等待配对，点击“配对设备…”",
-  "pair_request_gone": "你刚才查看的请求已经不存在了（过期或被取消）。输入 PIN 码前，请先确认剩下的请求。"
+  "pair_choose": "还有其他设备在等待。输入 PIN 码前，请先在列表中选择它并确认是谁。"
 }

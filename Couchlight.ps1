@@ -19,6 +19,10 @@ param(
     [string]$ProductCode   # components-uninstall-prompt: the MSI being uninstalled (Couchlight's own product code)
 )
 $ErrorActionPreference='Stop'
+# The control panel names a file here to get just the message of a failure (see Invoke-BridgeCli). Programs started
+# from here must not inherit it.
+$errorFile=$env:COUCHLIGHT_ERROR_FILE; $env:COUCHLIGHT_ERROR_FILE=$null
+trap { if ($errorFile) { [IO.File]::WriteAllText($errorFile, $_.Exception.Message) }; break }
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
     throw 'Use PowerShell 7.4+ x64 on Windows.'
 }
@@ -44,7 +48,7 @@ function Invoke-Elevated([string]$Name, [string]$Prefix = 'Sunshine was not chan
     try { $p = Start-Process (Get-PwshPath) -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList $argList }
     catch { throw 'Administrator approval was declined.' }
     if ($p.ExitCode -ne 0) {
-        $msg = if (Test-Path "$homeDir\apply-error.txt") { Get-Content "$homeDir\apply-error.txt" -Raw } else { "exit code $($p.ExitCode)" }
+        $msg = if (Test-Path "$homeDir\apply-error.txt") { (Get-Content "$homeDir\apply-error.txt" -Raw).Trim() } else { "exit code $($p.ExitCode)" }
         throw "$Prefix$msg"
     }
 }
@@ -156,19 +160,7 @@ if ($Action -eq 'components-install') {
     }
     try {
         $keys = @((Get-Content -LiteralPath $planFile -Raw).Trim() -split ',' | Where-Object { $_ -in $script:Components.Keys })
-        $sunBefore = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
-        try {
-            $result = Install-Components $keys
-            if ($result.Restart) { New-Item -ItemType File -Force -Path $flag | Out-Null }
-        } finally {
-            # A Sunshine that Couchlight just installed gets Couchlight's admin login and a freshly pinned certificate,
-            # also when a login file is left over from a removed Sunshine, and also when a later component failed.
-            $sunAfter = "$((Read-OwnedRecords | Where-Object Key -eq 'sunshine').InstalledAt)"
-            if ($sunAfter -and $sunAfter -ne $sunBefore) {
-                Reset-SunshineCredential $SunshineLog
-                Restart-Service SunshineService -ErrorAction SilentlyContinue
-            }
-        }
+        Install-ComponentsAndLogin $keys $flag $SunshineLog
         Remove-Item -LiteralPath $planFile, "$homeDir\apply-error.txt" -ErrorAction SilentlyContinue
     } catch { $_.Exception.Message | Set-Content "$homeDir\apply-error.txt"; Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue; throw }
     return
@@ -317,7 +309,8 @@ try {
     . "$PSScriptRoot\src\Watcher.ps1"
     if ($Action -eq 'run') { Start-Bridge }
     else {
-        if ($cfg.displaySafety -ne $false -and !(Restore-SafeLayout -Force) -and $Action -eq 'restore' -and (Get-StreamDisplay)) {
+        $restored = $cfg.displaySafety -ne $false -and (Restore-SafeLayout -Force)
+        if (!$restored -and $Action -eq 'restore' -and (Get-StreamDisplay)) {
             throw 'The virtual display is still on. Turn it off in Windows Display settings.'
         }
         if ($Action -eq 'uninstall' -and (Test-Path $LinkFile)) {

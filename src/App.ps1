@@ -55,17 +55,23 @@ function Show-Message([string]$Text, [string]$Kind = 'Information', [string]$But
 
 # Runs Couchlight.ps1 in a hidden child process and keeps the window responsive.
 function Invoke-BridgeCli([string[]]$Arguments) {
-    $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+    $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName(); $msg = [IO.Path]::GetTempFileName()
     try {
         $argList = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$($script:Entry)`"") + $Arguments
         $argList += @('-ProfileDir', "`"$($script:homeDir)`"")
-        $p = Start-Process (Get-PwshPath) -ArgumentList $argList -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        $env:COUCHLIGHT_ERROR_FILE = $msg
+        try { $p = Start-Process (Get-PwshPath) -ArgumentList $argList -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err }
+        finally { $env:COUCHLIGHT_ERROR_FILE = $null }
         while (!$p.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
         $p.WaitForExit()
         # [string]: an empty file gives $null, and $null -replace returns an empty array, which has no Trim().
         $e = [string](Get-Content $err -Raw) -replace '\x1b\[[0-9;]*m', ''
-        [pscustomobject]@{ Ok = $p.ExitCode -eq 0 -and !$e; Out = (Get-Content $out -Raw); Err = ($e -replace '(?m)^.*Couchlight\.ps1:\s*', '').Trim() }
-    } finally { Remove-Item $out, $err -ErrorAction SilentlyContinue }
+        # Couchlight.ps1 writes just the message there, as UTF-8. The error stream has PowerShell's source lines around
+        # it and uses the console's code page, so it is only the fallback.
+        $text = [string](Get-Content $msg -Raw)
+        if (!$text) { $text = $e -replace '(?m)^.*Couchlight\.ps1:\s*', '' }
+        [pscustomobject]@{ Ok = $p.ExitCode -eq 0 -and !$e; Out = (Get-Content $out -Raw); Err = $text.Trim() }
+    } finally { Remove-Item $out, $err, $msg -ErrorAction SilentlyContinue }
 }
 
 function Invoke-WithWait([scriptblock]$Work) {
@@ -293,21 +299,37 @@ function Update-PendingList {
             if (!$g.Seen.ContainsKey($f.id) -and $f.firstSeenUnix -as [long]) { $g.Seen[$f.id] = [DateTimeOffset]::FromUnixTimeSeconds([long]$f.firstSeenUnix).UtcDateTime }
         }
         foreach ($p in $items) { if (!$g.Seen.ContainsKey($p.id)) { $g.Seen[$p.id] = [DateTime]::UtcNow } }
-        $keep = if ($g.Pending.SelectedItem) { $g.Pending.SelectedItem.Id } else { $g.Want }
+        $selected = if ($g.Pending.SelectedItem) { $g.Pending.SelectedItem.Id }
+        if ($selected -and $selected -notin @($items | ForEach-Object { $_.id })) {
+            # The selected request is gone. A PIN typed for it must never go to another device, so from here on the user
+            # picks the next one, unless they ended this one themselves (Deny, or a wrong PIN) and nothing else waits.
+            $g.Pin.Text = ''; $g.Want = ''
+            $byUser = $selected -eq $g.Ended
+            $g.Lost = !$byUser -or $items.Count -gt 0
+            if (!$byUser) { $g.Note = T 'pair_already_gone' }
+        }
+        $keep = if ($selected) { $selected } else { $g.Want }
         if ((@($items | ForEach-Object { $_.id }) -join ',') -ne (@($g.Pending.Items | ForEach-Object { $_.Id }) -join ',')) {
-            $hadSelection = [bool]$g.Pending.SelectedItem
             $g.Pending.BeginUpdate(); $g.Pending.Items.Clear()
             foreach ($p in $items) {
                 [void]$g.Pending.Items.Add([pscustomobject]@{ Id = $p.id; Name = "$($p.name)"; Address = "$($p.address)"
                     Kind = (Get-AddressKind "$($p.address)"); Label = "$($p.name)  ($($p.address))" })
             }
             $g.Pending.EndUpdate()
-            # Never switch silently to another device: if the selected request vanished, select nothing and say so.
             $at = @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($keep)
             if ($at -ge 0) { $g.Pending.SelectedIndex = $at }
-            elseif ($hadSelection -and $g.Pending.Items.Count) { $g.Pending.SelectedIndex = -1; $g.Pin.Text = ''; $g.Note = T 'pair_request_gone' }
-            elseif ($g.Pending.Items.Count) { $g.Pending.SelectedIndex = 0 }
+            elseif (!$g.Lost -and $g.Pending.Items.Count) { $g.Pending.SelectedIndex = 0 }
         }
+    }
+    Update-PendingCard
+}
+
+# A request was selected, by the user or as the first one waiting.
+function Select-PendingRequest {
+    $g = $script:Dlg; $sel = $g.Pending.SelectedItem
+    if ($sel) {
+        $g.Lost = $false; $g.Note = ''
+        if (!$g.NameEdited) { $g.Filling = $true; $g.Name.Text = Get-SuggestedClientName $sel.Name (T 'living_room_tv'); $g.Filling = $false }
     }
     Update-PendingCard
 }
@@ -317,7 +339,9 @@ function Update-PendingCard {
     $g = $script:Dlg; $c = $script:Ui; $sel = $g.Pending.SelectedItem
     $g.Pair.Enabled = $g.Deny.Enabled = $g.Card.Visible = [bool]$sel
     if (!$sel) {
-        $g.Status.Text = if ($g.Error) { $g.Error } elseif ($g.Note) { $g.Note } else { T 'no_device_is_waiting_pick_this' }
+        $g.Status.Text = if ($g.Error) { $g.Error }
+            elseif ($g.Pending.Items.Count) { "$($g.Note)`n$(T 'pair_choose')".Trim() }
+            elseif ($g.Note) { $g.Note } else { T 'no_device_is_waiting_pick_this' }
         return
     }
     $near = $sel.Kind -in 'lan', 'local'
@@ -367,7 +391,7 @@ function Show-PairDialog([string]$PairingId, [switch]$Standalone) {
 function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
     if (!(Read-SunshineCredential)) { Show-Message (T 'first_click_password_so_couchlight_manag') 'Warning' | Out-Null; return }
     $d = New-Dialog (T 'pair_a_device'); $t = $d.Tag
-    $g = $script:Dlg = @{ Form = $d; Want = $PairingId; Seen = @{}; Error = ''; Note = ''; NameEdited = $false; Filling = $false; Tick = 0 }
+    $g = $script:Dlg = @{ Form = $d; Want = $PairingId; Seen = @{}; Error = ''; Note = ''; Lost = $false; Ended = ''; NameEdited = $false; Filling = $false; Tick = 0 }
     if ($Standalone) { $d.TopMost = $true; $d.StartPosition = 'CenterScreen'; $d.ShowInTaskbar = $true; if (Test-Path $script:IconFile) { $d.Icon = [Drawing.Icon]::new($script:IconFile) } }
     $steps = New-Label (T 'pair_steps')
     $steps.MaximumSize = [Drawing.Size]::new(480, 0); $t.Controls.Add($steps)
@@ -389,11 +413,7 @@ function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
 
     # Suggest the name the device reported until the user types their own.
     $g.Name.Add_TextChanged({ if (!$script:Dlg.Filling) { $script:Dlg.NameEdited = $true } })
-    $g.Pending.Add_SelectedIndexChanged({
-        $g = $script:Dlg; $sel = $g.Pending.SelectedItem
-        if ($sel -and !$g.NameEdited) { $g.Filling = $true; $g.Name.Text = Get-SuggestedClientName $sel.Name (T 'living_room_tv'); $g.Filling = $false }
-        Update-PendingCard
-    })
+    $g.Pending.Add_SelectedIndexChanged({ Select-PendingRequest })
 
     $row = New-Flow
     $g.Pair = New-Button (T 'pair') {
@@ -404,13 +424,14 @@ function Show-PairDialogCore([string]$PairingId, [bool]$Standalone) {
             $g.Form.UseWaitCursor = $true
             try { $ok = Submit-PairingPin $sel.Id $pin $name } finally { $g.Form.UseWaitCursor = $false }
             if ($ok) { Show-Message ((T 'paired') + $name) | Out-Null; $g.Form.Close() }
-            else { $g.Pin.Text = ''; Show-Message (T 'pairing_failed_wrong_pin_or_it') 'Warning' | Out-Null; Update-PendingList }
+            else { $g.Pin.Text = ''; $g.Ended = $sel.Id; Show-Message (T 'pairing_failed_wrong_pin_or_it') 'Warning' | Out-Null; Update-PendingList }
         } catch { Show-Message $_.Exception.Message 'Error' | Out-Null }
     } $row
     $g.Deny = New-Button (T 'deny') {
         $g = $script:Dlg; $sel = $g.Pending.SelectedItem; if (!$sel) { return }
         try { $ok = Deny-PairingRequest $sel.Id } catch { Show-Message $_.Exception.Message 'Error' | Out-Null; return }
         $g.Note = if ($ok) { T 'pair_denied' $(if ($sel.Name) { $sel.Name } else { $sel.Address }) } else { T 'pair_already_gone' }
+        $g.Ended = $sel.Id
         Update-PendingList
     } $row
     $d.CancelButton = New-Button (T 'close') { $script:Dlg.Form.Close() } $row
@@ -530,7 +551,11 @@ function Show-ComponentsDialog {
             $f.UseWaitCursor = $true; $f.Enabled = $false
             try {
                 $r = Invoke-BridgeCli @('components-install', '-Only', $script:Dlg.Keys)
-                if (!$r.Ok) { throw $r.Err }
+                if (!$r.Ok) {
+                    $failed = $r.Err
+                    if (Test-Path (Join-Path $script:homeDir 'components-restart.flag')) { $failed += "`n`n" + (T 'components_done_restart') }
+                    throw $failed
+                }
                 $done = ($script:Dlg.Keys -split ',' | ForEach-Object { $script:Components[$_].Name }) -join ', '
                 $msg = T 'components_done' $done
                 if (Test-Path (Join-Path $script:homeDir 'components-restart.flag')) { $msg += "`n`n" + (T 'components_done_restart') }
