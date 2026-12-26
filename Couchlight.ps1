@@ -146,6 +146,9 @@ if ($Action -eq 'components-install') {
     $flag = Join-Path $homeDir 'components-restart.flag'
     $elevatedRun = (Test-Admin) -and (Test-Path -LiteralPath $planFile) -and ((Get-Item -LiteralPath $planFile).LastWriteTime -gt (Get-Date).AddMinutes(-30))
     if (!$elevatedRun) {
+        # A restart that Windows has had since then is no longer needed; one still pending stays noted.
+        $boot = (Get-Date).AddMilliseconds(-[Environment]::TickCount64)
+        if ((Test-Path -LiteralPath $flag) -and (Get-Item -LiteralPath $flag).LastWriteTime -lt $boot) { Remove-Item -LiteralPath $flag -ErrorAction SilentlyContinue }
         $keys = @($(if ($Only) { $Only -split ',' | ForEach-Object Trim } else { (Get-ComponentState | Where-Object { !$_.Installed }).Key }) | Where-Object { $_ })
         foreach ($k in $keys) { if ($k -notin $script:Components.Keys) { throw "Unknown component: $k" } }
         $keys = @($keys | Where-Object { $k = $_; !(Get-ComponentState | Where-Object { $_.Key -eq $k -and $_.Installed }) })
@@ -153,7 +156,6 @@ if ($Action -eq 'components-install') {
         foreach ($k in $keys) { "Downloading $($script:Components[$k].Name) $($script:Components[$k].Version)"; [void](Save-ComponentDownload $k) }
         [IO.Directory]::CreateDirectory($homeDir) | Out-Null
         Set-Content -LiteralPath $planFile ($keys -join ',')
-        Remove-Item -LiteralPath $flag -ErrorAction SilentlyContinue
         try {
             if (Test-Admin) { $elevatedRun = $true } else { Invoke-Elevated $Action ''; "Installed: $(($keys | ForEach-Object { $script:Components[$_].Name }) -join ', ')"; if (Test-Path $flag) { 'Restart Windows to finish.' }; return }
         } finally { if (!$elevatedRun) { Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue } }

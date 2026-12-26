@@ -12,7 +12,7 @@
 - **Recover works after a restart.** When the saved monitor layout no longer matches (Windows can renumber the graphics card after a restart), Couchlight now turns off just the virtual display and gives the main screen back to the monitor that had it. *Recover* reports an error if the virtual display is still on, instead of always saying "Restored".
 - Fixed: control-panel buttons such as Sunshine's *Start / Stop* and *Turn on / off start with Windows* showed an error although they had worked.
 - Error messages in the control panel show just the message, without PowerShell's source lines or garbled characters.
-- Installing required programs: if several steps fail, every error is shown, and a needed Windows restart is mentioned even when a later program failed.
+- Installing required programs: if several steps fail, every error is shown, and the control panel mentions a needed Windows restart even when a later program failed.
 - Fixed: installing a rebuilt MSI with the same version number registered Couchlight twice; it now replaces the installed copy.
 
 ## 0.7.0 — preview

@@ -315,6 +315,14 @@ try {
     $r=& $run
     $script:Entry,$script:homeDir=$saved
     Check (!$r.Ok -and $r.Err -ceq 'Unknown component: 錯誤') "Failure message is exact: $($r.Err)"
+    # A noted restart is dropped once Windows has restarted, and kept while it is still pending
+    $dir=Join-Path ([IO.Path]::GetTempPath()) "couchlight-cli-$PID"; [void][IO.Directory]::CreateDirectory($dir); $flag="$dir\components-restart.flag"
+    try {
+        Set-Content $flag ''; [void](& $run); $script:Entry,$script:homeDir=$saved
+        Check (Test-Path $flag) 'A pending restart stays noted'
+        (Get-Item $flag).LastWriteTime=(Get-Date).AddMilliseconds(-[Environment]::TickCount64).AddHours(-1); [void](& $run); $script:Entry,$script:homeDir=$saved
+        Check (!(Test-Path $flag)) 'A restart that has happened is forgotten'
+    } finally {Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue}
     Check (!$env:COUCHLIGHT_ERROR_FILE) 'The error file is not passed on to other programs'
 } finally {Remove-Item $stub -ErrorAction SilentlyContinue}
 
@@ -363,8 +371,12 @@ $savedDlg,$savedUi=$script:Dlg,$script:Ui
 
     Open-Window; Show-Waiting $a $b; $script:Dlg.Ended=$a.id; $script:Dlg.Note='denied'; Show-Waiting $b
     Check (!(Get-Chosen) -and $script:Dlg.Status.Text -eq "denied`npair_choose") 'Deny keeps its confirmation'
-    Open-Window; Show-Waiting $a; $script:Dlg.Ended=$a.id; Show-Waiting; Show-Waiting $b
-    Check ((Get-Chosen) -eq 'TV b' -and $script:Dlg.Pin.Text -eq '') 'After a wrong PIN with nothing else waiting, the retry is selected'
+    Open-Window; Show-Waiting $a; $script:Dlg.Ended=$a.id; Show-Waiting; $script:Dlg.Pin.Text='5678'; Show-Waiting $b
+    Check ((Get-Chosen) -eq 'TV b' -and $script:Dlg.Pin.Text -eq '') 'After a wrong PIN with nothing else waiting, the retry is selected with an empty PIN box'
+    Open-Window; Show-Waiting; $script:Dlg.Pin.Text='1234'; Show-Waiting $b
+    Check ((Get-Chosen) -eq 'TV b' -and $script:Dlg.Pin.Text -eq '') 'A PIN typed before any request does not stay for the first one'
+    Open-Window $a.id; Show-Waiting $b
+    Check (!(Get-Chosen) -and $script:Dlg.Status.Text -eq "pair_already_gone`npair_choose") 'Opened for a request that is already gone: nothing selected'
 }
 $script:Dlg,$script:Ui=$savedDlg,$savedUi
 

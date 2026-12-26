@@ -308,6 +308,10 @@ function Update-PendingList {
             $g.Lost = !$byUser -or $items.Count -gt 0
             if (!$byUser) { $g.Note = T 'pair_already_gone' }
         }
+        elseif (!$selected -and $g.Want -and $g.Want -notin @($items | ForEach-Object { $_.id })) {
+            # The window was opened for a request that is already gone.
+            $g.Want = ''; $g.Lost = $true; $g.Note = T 'pair_already_gone'
+        }
         $keep = if ($selected) { $selected } else { $g.Want }
         if ((@($items | ForEach-Object { $_.id }) -join ',') -ne (@($g.Pending.Items | ForEach-Object { $_.Id }) -join ',')) {
             $g.Pending.BeginUpdate(); $g.Pending.Items.Clear()
@@ -318,7 +322,7 @@ function Update-PendingList {
             $g.Pending.EndUpdate()
             $at = @($g.Pending.Items | ForEach-Object { $_.Id }).IndexOf($keep)
             if ($at -ge 0) { $g.Pending.SelectedIndex = $at }
-            elseif (!$g.Lost -and $g.Pending.Items.Count) { $g.Pending.SelectedIndex = 0 }
+            elseif (!$g.Lost -and $g.Pending.Items.Count) { $g.Pin.Text = ''; $g.Pending.SelectedIndex = 0 }   # a PIN typed before was not for it
         }
     }
     Update-PendingCard
