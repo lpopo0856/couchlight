@@ -147,8 +147,8 @@ if ($Action -eq 'components-install') {
     $elevatedRun = (Test-Admin) -and (Test-Path -LiteralPath $planFile) -and ((Get-Item -LiteralPath $planFile).LastWriteTime -gt (Get-Date).AddMinutes(-30))
     if (!$elevatedRun) {
         # A restart that Windows has had since then is no longer needed; one still pending stays noted.
-        $boot = (Get-Date).AddMilliseconds(-[Environment]::TickCount64)
-        if ((Test-Path -LiteralPath $flag) -and (Get-Item -LiteralPath $flag).LastWriteTime -lt $boot) { Remove-Item -LiteralPath $flag -ErrorAction SilentlyContinue }
+        # (Not TickCount64: .NET's counter leaves out the time the PC slept.)
+        if ((Test-Path -LiteralPath $flag) -and (Get-Item -LiteralPath $flag).LastWriteTime -lt (Get-CimInstance Win32_OperatingSystem).LastBootUpTime) { Remove-Item -LiteralPath $flag -ErrorAction SilentlyContinue }
         $keys = @($(if ($Only) { $Only -split ',' | ForEach-Object Trim } else { (Get-ComponentState | Where-Object { !$_.Installed }).Key }) | Where-Object { $_ })
         foreach ($k in $keys) { if ($k -notin $script:Components.Keys) { throw "Unknown component: $k" } }
         $keys = @($keys | Where-Object { $k = $_; !(Get-ComponentState | Where-Object { $_.Key -eq $k -and $_.Installed }) })

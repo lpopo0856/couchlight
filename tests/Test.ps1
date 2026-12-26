@@ -318,9 +318,10 @@ try {
     # A noted restart is dropped once Windows has restarted, and kept while it is still pending
     $dir=Join-Path ([IO.Path]::GetTempPath()) "couchlight-cli-$PID"; [void][IO.Directory]::CreateDirectory($dir); $flag="$dir\components-restart.flag"
     try {
-        Set-Content $flag ''; [void](& $run); $script:Entry,$script:homeDir=$saved
+        $boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+        Set-Content $flag ''; (Get-Item $flag).LastWriteTime=$boot.AddSeconds(5); [void](& $run); $script:Entry,$script:homeDir=$saved
         Check (Test-Path $flag) 'A pending restart stays noted'
-        (Get-Item $flag).LastWriteTime=(Get-Date).AddMilliseconds(-[Environment]::TickCount64).AddHours(-1); [void](& $run); $script:Entry,$script:homeDir=$saved
+        (Get-Item $flag).LastWriteTime=$boot.AddSeconds(-5); [void](& $run); $script:Entry,$script:homeDir=$saved
         Check (!(Test-Path $flag)) 'A restart that has happened is forgotten'
     } finally {Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue}
     Check (!$env:COUCHLIGHT_ERROR_FILE) 'The error file is not passed on to other programs'
