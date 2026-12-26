@@ -43,7 +43,7 @@ Pick a virtual speaker in Setup (Steam Streaming Speakers is suggested; Steam's 
 
 ## Display safety net
 
-While the virtual display is inactive the watcher keeps a copy of the active Windows display layout (`layout-*.bin`). If Sunshine stops while a stream was active and the virtual display stays on for more than 15 seconds, the watcher validates and restores that layout. **Recover** (`restore`) does the same immediately when the virtual display is still active. Set `"displaySafety": false` in settings.json to turn this off.
+While the virtual display is inactive the watcher keeps a copy of the active Windows display layout (`layout-*.bin`). If Sunshine stops while a stream was active and the virtual display stays on for more than 15 seconds, the watcher validates and restores that layout. If the saved layout no longer matches (for example after a restart), it turns off only the virtual display. **Recover** (`restore`) does the same immediately when the virtual display is still active. Set `"displaySafety": false` in settings.json to turn this off.
 
 ## Problems
 

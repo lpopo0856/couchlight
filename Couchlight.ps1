@@ -317,7 +317,9 @@ try {
     . "$PSScriptRoot\src\Watcher.ps1"
     if ($Action -eq 'run') { Start-Bridge }
     else {
-        if ($cfg.displaySafety -ne $false) { Restore-SafeLayout -Force | Out-Null }
+        if ($cfg.displaySafety -ne $false -and !(Restore-SafeLayout -Force) -and $Action -eq 'restore' -and (Get-StreamDisplay)) {
+            throw 'The virtual display is still on. Turn it off in Windows Display settings.'
+        }
         if ($Action -eq 'uninstall' -and (Test-Path $LinkFile)) {
             if (!(Test-OwnShortcut $LinkFile)) { throw 'Unexpected shortcut target.' }
             Remove-Item -LiteralPath $LinkFile

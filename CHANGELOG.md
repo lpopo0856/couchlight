@@ -9,6 +9,8 @@
 - The control panel says when a device is waiting to pair and makes **Pair a device…** bold, in case the PIN window is hidden behind other windows.
 - New commands: `components`, `components-install`, `components-remove`.
 - README: install steps rewritten for the MSI and required programs.
+- **Recover works after a restart.** When the saved monitor layout no longer matches (Windows can renumber the graphics card after a restart), Couchlight now turns off just the virtual display and gives the main screen back to the monitor that had it. *Recover* reports an error if the virtual display is still on, instead of always saying "Restored".
+- Fixed: control-panel buttons such as Sunshine's *Start / Stop* and *Turn on / off start with Windows* showed an error although they had worked.
 - Fixed: installing a rebuilt MSI with the same version number registered Couchlight twice; it now replaces the installed copy.
 
 ## 0.7.0 — preview

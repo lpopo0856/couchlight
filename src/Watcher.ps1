@@ -119,13 +119,22 @@ function Save-SafeLayout {
     [IO.File]::WriteAllBytes($layoutPaths,$p)
 }
 function Restore-SafeLayout([switch]$Force) {
-    if (!(Get-StreamDisplay) -or !(Test-Path $layoutPaths) -or !(Test-Path $layoutModes)) {return $false}
-    $p=[IO.File]::ReadAllBytes($layoutPaths); $m=[IO.File]::ReadAllBytes($layoutModes)
-    $check=[DisplayLayout]::Restore($p,$m,$false)
-    if ($check -ne 0) {Write-Status "Saved display layout no longer valid ($check). Use Windows Display settings."; return $false}
-    $result=[DisplayLayout]::Restore($p,$m,$true)
-    Write-Status "Restored local display layout ($result)"
-    $result -eq 0
+    if (!(Get-StreamDisplay)) {return $false}
+    $p=$null; $m=$null
+    if ((Test-Path $layoutPaths) -and (Test-Path $layoutModes)) {
+        $p=[IO.File]::ReadAllBytes($layoutPaths); $m=[IO.File]::ReadAllBytes($layoutModes)
+        $result=[DisplayLayout]::Restore($p,$m,$false)
+        if ($result -eq 0) {
+            $result=[DisplayLayout]::Restore($p,$m,$true)
+            Write-Status "Restored local display layout ($result)"
+            if ($result -eq 0) {return $true}
+        } else {Write-Status "Saved display layout no longer valid ($result)"}
+    }
+    # A snapshot can stop matching after a restart. Turn off just the virtual display and keep the other screens.
+    $result=[DisplayLayout]::TurnOff($cfg.displayCode,$p,$m)
+    if ($result -eq 0) {Write-Status 'Turned off the virtual display'; return $true}
+    Write-Status "Could not turn off the virtual display ($result). Use Windows Display settings."
+    $false
 }
 
 function Start-Bridge {

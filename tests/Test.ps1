@@ -33,6 +33,29 @@ Check ((Get-SessionEvent @('CLIENT CONNECTED','CLIENT DISCONNECTED')) -eq 'DISCO
 Check ((Get-SessionEvent @('CLIENT DISCONNECTED','[2026-01-01 00:00:00.000]: Info: CLIENT CONNECTED','other')) -eq 'CONNECTED') 'Resume'
 Check ((Get-SessionEvent @('bad')) -eq 'UNKNOWN') 'Unknown session'
 
+# Turning off only the virtual display: two monitors plus a virtual main screen (target 256) at 0,0
+function New-Layout($Screens) {
+    $p=[byte[]]::new(72*$Screens.Count); $m=[byte[]]::new(64*$Screens.Count)
+    for ($i=0;$i -lt $Screens.Count;$i++) {
+        [BitConverter]::GetBytes([uint32]$i).CopyTo($p,72*$i+12); [BitConverter]::GetBytes([uint32]$Screens[$i][0]).CopyTo($p,72*$i+28)
+        [BitConverter]::GetBytes([uint32]1).CopyTo($m,64*$i); [BitConverter]::GetBytes([int]$Screens[$i][1]).CopyTo($m,64*$i+28); [BitConverter]::GetBytes([int]$Screens[$i][2]).CopyTo($m,64*$i+32)
+    }
+    ,@($p,$m)
+}
+Check ([Runtime.InteropServices.Marshal]::SizeOf([type][DisplayLayout].GetNestedType('TargetName','NonPublic')) -eq 420) 'Monitor name request has the size Windows expects'
+$before=New-Layout @(@(33,-3840,-339),@(31,0,0))
+Check ([DisplayLayout]::MainTarget($before[0],$before[1]) -eq 31) 'Main screen read from the saved layout'
+Check ($null -eq [DisplayLayout]::MainTarget($null,$null)) 'No saved layout: no preferred main screen'
+$now=New-Layout @(@(33,3840,0),@(256,0,0),@(31,7680,339))
+$rest=[DisplayLayout]::RemovePath($now[0],$now[1],1,31)
+Check ($rest.Length -eq 144 -and [BitConverter]::ToUInt32($rest,28) -eq 33 -and [BitConverter]::ToUInt32($rest,100) -eq 31) 'Only the virtual display is removed'
+Check ([DisplayLayout]::MainTarget($rest,$now[1]) -eq 31 -and [BitConverter]::ToInt32($now[1],28) -eq -3840 -and [BitConverter]::ToInt32($now[1],32) -eq -339) 'Previous main screen is main again, positions kept'
+$now=New-Layout @(@(33,3840,0),@(256,0,0),@(31,7680,339))
+$rest=[DisplayLayout]::RemovePath($now[0],$now[1],1,$null)
+Check ([DisplayLayout]::MainTarget($rest,$now[1]) -eq 33) 'Without a saved layout the closest screen becomes main'
+$one=New-Layout @(,@(256,0,0))
+Check ([DisplayLayout]::RemovePath($one[0],$one[1],0,$null).Length -eq 0) 'The only screen is never switched off'
+
 # Libraries and exclusions
 $roots=@(Get-Libraries '"path" "D:\\Games"' 'C:\Steam')
 Check ($roots.Count -eq 2) 'Multiple libraries'
@@ -264,4 +287,23 @@ if (Test-Path $csc) {
     Check ($LASTEXITCODE -eq 0) 'DeviceSetup compiles'
     Remove-Item $dll -ErrorAction SilentlyContinue
 }
+# The control panel's command helper: success without error output is not an error
+$ast=[Management.Automation.Language.Parser]::ParseFile("$root\src\App.ps1",[ref]$null,[ref]$null)
+$cli=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-BridgeCli'},$true).Extent.Text
+$stub=Join-Path ([IO.Path]::GetTempPath()) "couchlight-cli-$PID.ps1"
+try {
+    Set-Content $stub 'param($Action,$ProfileDir) if ($Action -eq "bad") {throw "broken"}; if ($Action -eq "say") {"hello"}'
+    $run={
+        function Get-PwshPath {Join-Path $PSHOME 'pwsh.exe'}
+        $script:Entry=$stub; $script:homeDir='C:\Demo'
+        Add-Type -AssemblyName System.Windows.Forms
+        . ([scriptblock]::Create($cli))
+        foreach ($a in 'quiet','say','bad') {Invoke-BridgeCli @($a)}
+    }
+    $saved=$script:Entry,$script:homeDir
+    $r=@(& $run)
+    $script:Entry,$script:homeDir=$saved
+    Check ($r[0].Ok -and $r[0].Err -eq '' -and $r[1].Ok -and "$($r[1].Out)".Trim() -eq 'hello') 'Successful command is not reported as an error'
+    Check (!$r[2].Ok -and $r[2].Err -match 'broken') 'Failed command is reported'
+} finally {Remove-Item $stub -ErrorAction SilentlyContinue}
 "PASS: $script:checks offline checks"

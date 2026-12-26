@@ -62,7 +62,8 @@ function Invoke-BridgeCli([string[]]$Arguments) {
         $p = Start-Process (Get-PwshPath) -ArgumentList $argList -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         while (!$p.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
         $p.WaitForExit()
-        $e = (Get-Content $err -Raw) -replace '\x1b\[[0-9;]*m', ''
+        # [string]: an empty file gives $null, and $null -replace returns an empty array, which has no Trim().
+        $e = [string](Get-Content $err -Raw) -replace '\x1b\[[0-9;]*m', ''
         [pscustomobject]@{ Ok = $p.ExitCode -eq 0 -and !$e; Out = (Get-Content $out -Raw); Err = ($e -replace '(?m)^.*Couchlight\.ps1:\s*', '').Trim() }
     } finally { Remove-Item $out, $err -ErrorAction SilentlyContinue }
 }
